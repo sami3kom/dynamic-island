@@ -86,6 +86,19 @@ private struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Calendar") {
+                Toggle("Show upcoming meetings", isOn: $settings.calendarEnabled)
+                Picker("Countdown starts", selection: $settings.calendarLeadMinutes) {
+                    Text("5 minutes before").tag(5)
+                    Text("10 minutes before").tag(10)
+                    Text("15 minutes before").tag(15)
+                    Text("30 minutes before").tag(30)
+                }
+                .disabled(!settings.calendarEnabled)
+                Toggle("Announce when a meeting starts", isOn: $settings.calendarPeekAtStart)
+                    .disabled(!settings.calendarEnabled)
+            }
+
             Section("Battery") {
                 Toggle("When the charger connects or disconnects", isOn: $settings.batteryShowPower)
                 Toggle("When fully charged", isOn: $settings.batteryShowCharged)

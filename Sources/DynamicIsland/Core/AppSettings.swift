@@ -53,6 +53,18 @@ final class AppSettings {
             Self.onReplaceSystemHUDChange?(replaceSystemHUD)
         }
     }
+    // Calendar
+    var calendarEnabled: Bool {
+        didSet { defaults.set(calendarEnabled, forKey: Keys.calendarEnabled) }
+    }
+    /// Minutes before a meeting when the countdown + first peek appear.
+    var calendarLeadMinutes: Int {
+        didSet { defaults.set(calendarLeadMinutes, forKey: Keys.calendarLeadMinutes) }
+    }
+    var calendarPeekAtStart: Bool {
+        didSet { defaults.set(calendarPeekAtStart, forKey: Keys.calendarPeekAtStart) }
+    }
+
     // Battery
     /// Charger connected / disconnected, Low Power Mode changes.
     var batteryShowPower: Bool {
@@ -83,6 +95,9 @@ final class AppSettings {
         static let peekOnRouteChange = "peekOnRouteChange"
         static let replaceSystemHUD = "replaceSystemHUD"
         static let batteryShowPower = "batteryShowPower"
+        static let calendarEnabled = "calendarEnabled"
+        static let calendarLeadMinutes = "calendarLeadMinutes"
+        static let calendarPeekAtStart = "calendarPeekAtStart"
         static let batteryShowCharged = "batteryShowCharged"
         static let batteryLowAlerts = "batteryLowAlerts"
     }
@@ -100,6 +115,9 @@ final class AppSettings {
             Keys.peekOnRouteChange: true,
             Keys.replaceSystemHUD: true,
             Keys.batteryShowPower: true,
+            Keys.calendarEnabled: true,
+            Keys.calendarLeadMinutes: 10,
+            Keys.calendarPeekAtStart: true,
             Keys.batteryShowCharged: true,
             Keys.batteryLowAlerts: true,
         ])
@@ -114,6 +132,9 @@ final class AppSettings {
         peekOnRouteChange = defaults.bool(forKey: Keys.peekOnRouteChange)
         replaceSystemHUD = defaults.bool(forKey: Keys.replaceSystemHUD)
         batteryShowPower = defaults.bool(forKey: Keys.batteryShowPower)
+        calendarEnabled = defaults.bool(forKey: Keys.calendarEnabled)
+        calendarLeadMinutes = defaults.integer(forKey: Keys.calendarLeadMinutes)
+        calendarPeekAtStart = defaults.bool(forKey: Keys.calendarPeekAtStart)
         batteryShowCharged = defaults.bool(forKey: Keys.batteryShowCharged)
         batteryLowAlerts = defaults.bool(forKey: Keys.batteryLowAlerts)
     }

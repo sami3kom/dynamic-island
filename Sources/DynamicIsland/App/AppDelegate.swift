@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let nowPlaying = NowPlayingModule()
     private let systemHUD = SystemHUDModule()
     private let battery = BatteryModule()
+    private let calendar = CalendarModule()
     private var statusItem: NSStatusItem?
     private var signalSources: [DispatchSourceSignal] = []
     private let settingsWindow = SettingsWindowController()
@@ -22,11 +23,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registry.register(nowPlaying)
         registry.register(systemHUD)
         registry.register(battery)
+        registry.register(calendar)
         nowPlaying.start()
         systemHUD.controller = controller
         systemHUD.start()
         battery.controller = controller
         battery.start()
+        calendar.controller = controller
+        calendar.start()
         buildStatusItem()
         installDebugHooks()
     }
@@ -60,6 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(debugBatteryScenario(_:)),
                            name: .init("dynamicisland.debug.battery_scenario"), object: nil,
                            suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugCalendar(_:)),
+                           name: .init("dynamicisland.debug.calendar"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
         center.addObserver(self, selector: #selector(debugCollapse),
                            name: .init("dynamicisland.debug.collapse"), object: nil,
                            suspensionBehavior: .deliverImmediately)
@@ -73,6 +80,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc private func debugBatteryScenario(_ note: Notification) {
         if let name = note.object as? String { battery.debugScenario(name) }
+    }
+    @objc private func debugCalendar(_ note: Notification) {
+        let arg = note.object as? String ?? "soon"
+        if arg.hasPrefix("inject") {
+            calendar.debugInject(startingIn: Double(arg.dropFirst(6)) ?? 70)
+        } else {
+            calendar.debugAnnounce(arg)
+        }
     }
     @objc private func debugVolumeHUD() { systemHUD.debugShow(.volume) }
     @objc private func debugBrightnessHUD() { systemHUD.debugShow(.brightness) }
