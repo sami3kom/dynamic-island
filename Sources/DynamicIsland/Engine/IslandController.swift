@@ -68,12 +68,19 @@ final class IslandController {
     /// A module opened from its banner that isn't in the switcher (volume).
     @ObservationIgnored private var pinnedModule: (any IslandModule)?
 
+    /// Width of the open island for the card showing (Mirror can widen it).
+    var expandedWidth: CGFloat { (metrics.expandedWidth * (expandedModule?.expandedWidthScale ?? 1)).rounded() }
+
+    /// Two-finger click on the island: menu built by the app.
+    @ObservationIgnored var contextMenu: (() -> NSMenu)?
+
     /// Natural height of the expanded module content (measured by the view).
     private(set) var expandedContentHeight: CGFloat = 96
 
     var geometry: IslandGeometry {
         metrics.geometry(for: state, expandedContentHeight: expandedContentHeight,
-                         compactSide: compactSide, peekStyle: announcer?.peekStyle ?? .rich)
+                         compactSide: compactSide, peekStyle: announcer?.peekStyle ?? .rich,
+                         expandedWidth: expandedWidth)
     }
 
     /// Width of each content slot beside the notch (the module's own size).
@@ -414,6 +421,17 @@ final class IslandController {
             monitors.append(d)
         }
         // Scroll events only reach us while the cursor is over the island.
+        // Two-finger click (right click) on the island → our menu, nothing else.
+        if let r = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown, handler: { [weak self] e in
+            let handled = MainActor.assumeIsolated { () -> Bool in
+                guard let self, let menu = self.contextMenu?() else { return false }
+                menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+                return true
+            }
+            return handled ? nil : e
+        }) {
+            monitors.append(r)
+        }
         if let s = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: { [weak self] e in
             MainActor.assumeIsolated { self?.handleScroll(e) }
             return e

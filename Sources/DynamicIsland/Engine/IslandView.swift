@@ -163,7 +163,7 @@ struct IslandView: View {
                             insertion: .offset(x: fwd ? 44 : -44).combined(with: .opacity).animation(Motion.page),
                             removal: .offset(x: fwd ? -44 : 44).combined(with: .opacity).animation(Motion.contentOut)))
                 }
-                .frame(width: m.expandedWidth - m.expandedPadding * 2)
+                .frame(width: controller.expandedWidth - m.expandedPadding * 2)
                 // Drag-to-page: the card rides the fingers and fades a little.
                 .offset(x: controller.pageDrag)
                 .opacity(1 - min(abs(controller.pageDrag) / m.expandedWidth, 0.6))

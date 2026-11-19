@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, self.privacy.showsDots else { return nil }
             return AnyView(PrivacyDots(module: self.privacy))
         }
+        controller.contextMenu = { [weak self] in self?.islandMenu() ?? NSMenu() }
         controller.accessoryActive = { [weak self] in self?.privacy.showsDots ?? false }
         privacy.onDotsChange = { [weak self] in self?.controller.accessoryChanged() }
         controller.fileDropModuleID = shelf.id
@@ -122,6 +123,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(debugDownloads(_:)),
                            name: .init("dynamicisland.debug.downloads"), object: nil,
                            suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugMenu),
+                           name: .init("dynamicisland.debug.menu"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugMirrorBig),
+                           name: .init("dynamicisland.debug.mirrorbig"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
         center.addObserver(self, selector: #selector(debugSwap),
                            name: .init("dynamicisland.debug.swapdemo"), object: nil,
                            suspensionBehavior: .deliverImmediately)
@@ -169,6 +176,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func debugVolumeHUD() { systemHUD.debugShow(.volume) }
     @objc private func debugBrightnessHUD() { systemHUD.debugShow(.brightness) }
     @objc private func debugSwap() { nowPlaying.debugFakePrevious() }
+    @objc private func debugMenu() {
+        let menu = islandMenu()
+        let screen = NSScreen.islandScreen ?? NSScreen.screens[0]
+        // A Timer in common modes fires even while the menu is tracking.
+        let close = Timer(timeInterval: 2.5, repeats: false) { _ in menu.cancelTracking() }
+        RunLoop.main.add(close, forMode: .common)
+        menu.popUp(positioning: nil, at: NSPoint(x: screen.frame.midX - 60, y: screen.frame.maxY - 40), in: nil)
+    }
+    @objc private func debugMirrorBig() {
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mirror.isLarge.toggle() }
+    }
     @objc private func debugTimer(_ note: Notification) {
         switch note.object as? String {
         case "stopwatch": timer.startStopwatch()
@@ -274,6 +292,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return menu
     }
 
+    // MARK: Two-finger click menu (on the island itself)
+
+    /// What's showing first (player, timer, shelf), then Settings and Quit.
+    private func islandMenu() -> NSMenu {
+        let menu = NSMenu()
+        func add(_ title: String, _ key: String = "", _ action: @escaping () -> Void) {
+            let item = ClosureMenuItem(title: title, keyEquivalent: key, action: action)
+            menu.addItem(item)
+        }
+        if nowPlaying.title != nil {
+            add(nowPlaying.isPlaying ? "Pause" : "Play") { [weak self] in self?.nowPlaying.send(.togglePlayPause) }
+            add("Next Track") { [weak self] in self?.nowPlaying.send(.next) }
+            add("Previous Track") { [weak self] in self?.nowPlaying.send(.previous) }
+            add("Show \(nowPlaying.appName ?? "Player")") { [weak self] in self?.nowPlaying.togglePlayingWindow() }
+            menu.addItem(.separator())
+        }
+        if timer.mode != .idle {
+            add(timer.isRunning ? "Pause Timer" : "Resume Timer") { [weak self] in self?.timer.toggle() }
+            add("Cancel Timer") { [weak self] in self?.timer.cancel() }
+        } else {
+            let sub = NSMenu()
+            for m in TimerModule.presets {
+                sub.addItem(ClosureMenuItem(title: "\(m) min", keyEquivalent: "") { [weak self] in self?.timer.startTimer(minutes: m) })
+            }
+            sub.addItem(ClosureMenuItem(title: "Stopwatch", keyEquivalent: "") { [weak self] in self?.timer.startStopwatch() })
+            let t = NSMenuItem(title: "Start Timer", action: nil, keyEquivalent: "")
+            t.submenu = sub
+            menu.addItem(t)
+        }
+        if !shelf.items.isEmpty {
+            add("Clear Shelf") { [weak self] in self?.shelf.clear() }
+        }
+        menu.addItem(.separator())
+        add("Settings…", ",") { [weak self] in self?.openSettings() }
+        add("Quit Dynamic Island", "q") { NSApp.terminate(nil) }
+        return menu
+    }
+
     @objc private func toggleLaunchAtLogin() {
         LaunchAtLogin.set(!LaunchAtLogin.isEnabled)
         rebuildMenu()
@@ -320,4 +376,16 @@ extension AppDelegate: NSMenuDelegate {
             item.state = controller.stylePreference == pref ? .on : .off
         }
     }
+}
+
+/// Menu item that runs a closure (keeps the island menu readable).
+final class ClosureMenuItem: NSMenuItem {
+    private let handler: () -> Void
+    init(title: String, keyEquivalent: String, action: @escaping () -> Void) {
+        handler = action
+        super.init(title: title, action: #selector(run), keyEquivalent: keyEquivalent)
+        target = self
+    }
+    required init(coder: NSCoder) { fatalError() }
+    @objc private func run() { handler() }
 }

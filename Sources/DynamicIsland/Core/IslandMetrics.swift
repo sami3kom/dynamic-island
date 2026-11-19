@@ -96,13 +96,15 @@ struct IslandMetrics {
 
     /// Panel is fixed at the largest possible size + spring overshoot room.
     var panelSize: CGSize {
-        CGSize(width: expandedWidth + 160, height: 420)
+        CGSize(width: expandedWidth * 1.5 + 160, height: 460)   // room for a widened card (Mirror)
     }
 
     // MARK: Geometry per state
 
     func geometry(for state: IslandState, expandedContentHeight: CGFloat,
-                  compactSide sideOverride: CGFloat? = nil, peekStyle: PeekStyle = .rich) -> IslandGeometry {
+                  compactSide sideOverride: CGFloat? = nil, peekStyle: PeekStyle = .rich,
+                  expandedWidth widthOverride: CGFloat? = nil) -> IslandGeometry {
+        let expandedWidth = widthOverride ?? self.expandedWidth
         let compactSide = sideOverride ?? self.compactSide
         let peekContentHeight = peekContentHeight(peekStyle)
         let peekPad: CGFloat = peekStyle == .rich ? 8 : 7

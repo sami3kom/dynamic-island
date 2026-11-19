@@ -107,7 +107,9 @@ final class SystemHUDModule: IslandModule {
             needsPermission = false
             return
         }
-        if interceptor.start() {
+        let started = interceptor.start()
+        DiagnosticLog.write("HUD: accessibility trusted=\(SystemKeyInterceptor.hasPermission), key tap started=\(started)")
+        if started {
             // Keys never reach macOS → no HUD on any version (incl. macOS 26's Control Center bar).
             isReplacingSystemHUD = true
             needsPermission = false

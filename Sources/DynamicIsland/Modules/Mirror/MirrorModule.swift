@@ -17,9 +17,13 @@ final class MirrorModule: IslandModule {
     @ObservationIgnored var onActiveChange: (() -> Void)?
     @ObservationIgnored var onPeek: (() -> Void)?
 
+    /// Click the preview: the island widens and the picture grows.
+    var isLarge = false
+    var expandedWidthScale: CGFloat { isLarge ? 1.45 : 1 }
+
     func compactLeading() -> AnyView { AnyView(EmptyView()) }
     func compactTrailing() -> AnyView { AnyView(EmptyView()) }
-    func expanded() -> AnyView { AnyView(MirrorCard()) }
+    func expanded() -> AnyView { AnyView(MirrorCard(module: self)) }
 }
 
 /// Owns the capture session; started on appear, stopped on disappear.
@@ -50,6 +54,7 @@ final class MirrorCamera: @unchecked Sendable {
 }
 
 private struct MirrorCard: View {
+    let module: MirrorModule
     @State private var access = AVCaptureDevice.authorizationStatus(for: .video)
     @State private var camera = MirrorCamera()
 
@@ -59,9 +64,18 @@ private struct MirrorCard: View {
             case .authorized:
                 CameraPreview(session: camera.session)
                     .aspectRatio(16 / 9, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: module.isLarge ? 18 : 14, style: .continuous))
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { module.isLarge.toggle() }
+                        Haptics.tick()
+                    }
+                    .help(module.isLarge ? "Click to make it smaller" : "Click to make it bigger")
                     .onAppear { camera.start() }
-                    .onDisappear { camera.stop() }
+                    .onDisappear {
+                        camera.stop()
+                        module.isLarge = false
+                    }
             case .notDetermined:
                 prompt(text: "See yourself before a call", button: "Turn On Camera") {
                     AVCaptureDevice.requestAccess(for: .video) { ok in
