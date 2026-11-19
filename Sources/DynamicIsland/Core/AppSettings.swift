@@ -102,10 +102,6 @@ final class AppSettings {
     var hoverSpeed: HoverSpeed {
         didSet { defaults.set(hoverSpeed.rawValue, forKey: Keys.hoverSpeed) }
     }
-    /// Two-finger scroll up / down on the island.
-    var scrollAction: ScrollAction {
-        didSet { defaults.set(scrollAction.rawValue, forKey: Keys.scrollAction) }
-    }
     /// Force click (press firmly) on the island = play / pause.
     var forceClickPlayPause: Bool {
         didSet { defaults.set(forceClickPlayPause, forKey: Keys.forceClickPlayPause) }
@@ -192,7 +188,6 @@ final class AppSettings {
         static let islandSize = "islandSize"
         static let openOnHover = "openOnHover"
         static let hoverSpeed = "hoverSpeed"
-        static let scrollAction = "scrollAction"
         static let forceClickPlayPause = "forceClickPlayPause"
         static let swipeSkipsTracks = "swipeSkipsTracks"
         static let hideSystemBanners = "hideSystemBanners"
@@ -235,7 +230,6 @@ final class AppSettings {
             Keys.islandSize: IslandSize.standard.rawValue,
             Keys.openOnHover: true,
             Keys.hoverSpeed: HoverSpeed.normal.rawValue,
-            Keys.scrollAction: ScrollAction.volume.rawValue,
             Keys.forceClickPlayPause: true,
             Keys.swipeSkipsTracks: true,
             Keys.hideSystemBanners: true,
@@ -290,7 +284,6 @@ final class AppSettings {
         islandSize = IslandSize(rawValue: defaults.string(forKey: Keys.islandSize) ?? "") ?? .standard
         openOnHover = defaults.bool(forKey: Keys.openOnHover)
         hoverSpeed = HoverSpeed(rawValue: defaults.string(forKey: Keys.hoverSpeed) ?? "") ?? .normal
-        scrollAction = ScrollAction(rawValue: defaults.string(forKey: Keys.scrollAction) ?? "") ?? .volume
         forceClickPlayPause = defaults.bool(forKey: Keys.forceClickPlayPause)
         swipeSkipsTracks = defaults.bool(forKey: Keys.swipeSkipsTracks)
         display = IslandDisplayChoice(rawValue: defaults.string(forKey: Keys.display) ?? "") ?? .notch
@@ -327,9 +320,4 @@ enum HoverSpeed: String, CaseIterable {
     case fast, normal, relaxed
     var title: String { switch self { case .fast: "Instant"; case .normal: "Normal"; case .relaxed: "Relaxed" } }
     var delay: TimeInterval { switch self { case .fast: 0.04; case .normal: 0.12; case .relaxed: 0.35 } }
-}
-
-enum ScrollAction: String, CaseIterable {
-    case volume, openClose
-    var title: String { switch self { case .volume: "Change the volume"; case .openClose: "Open and close the island" } }
 }

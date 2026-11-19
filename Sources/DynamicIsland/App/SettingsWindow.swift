@@ -97,15 +97,12 @@ private struct SettingsView: View {
             }
 
             Section {
-                Picker("Two-finger scroll up and down", selection: $settings.scrollAction) {
-                    ForEach(ScrollAction.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
                 Toggle("Swipe sideways to skip tracks", isOn: $settings.swipeSkipsTracks)
                 Toggle("Force click to play or pause", isOn: $settings.forceClickPlayPause)
             } header: {
                 Text("Gestures")
             } footer: {
-                Text("On the open island, swiping sideways moves between cards. A two-finger click opens a quick menu. Force click means pressing firmly until you feel a second click.")
+                Text("Scroll up on the island to close it. On the open island, swiping sideways moves between cards. A two-finger click opens a quick menu. Force click means pressing firmly until you feel a second click.")
                     .foregroundStyle(.secondary)
             }
 

@@ -183,6 +183,8 @@ enum Motion {
     /// Anything that changes a card's size (sound section, swap row, Mirror).
     static var resize: Animation { reduce ? calm : .spring(response: 0.35, dampingFraction: 0.85) }
     static var page: Animation { reduce ? calm : .spring(response: 0.42, dampingFraction: 0.86) }
+    /// Scroll-up to dismiss: shorter and firmer than a normal close.
+    static var quickClose: Animation { reduce ? .easeOut(duration: 0.15) : .spring(response: 0.24, dampingFraction: 0.95) }
     static let hover = Animation.easeOut(duration: 0.15)
     static let control = Animation.snappy(duration: 0.25)
     static let slider = Animation.spring(response: 0.25, dampingFraction: 0.85)

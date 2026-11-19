@@ -269,7 +269,7 @@ final class IslandController {
         activeModule == nil && !hasAccessory ? .collapsed : .compact
     }
 
-    func setState(_ newState: IslandState) {
+    func setState(_ newState: IslandState, animation: Animation? = nil) {
         guard newState != state else { return }
         // Opening while a banner shows → open the card of what is announced.
         if newState == .expanded, state == .peek, selectedModuleID == nil,
@@ -278,7 +278,7 @@ final class IslandController {
             selectedModuleID = a.id
         }
         if newState >= .peek { fitPanel(for: newState) }   // make room first, then animate into it
-        withAnimation(newState > state ? Motion.open : Motion.close) {
+        withAnimation(animation ?? (newState > state ? Motion.open : Motion.close)) {
             state = newState
         }
         if newState != .peek { peekTask?.cancel() }   // a click or scroll opened it: don't snap shut later
@@ -480,19 +480,20 @@ final class IslandController {
             return
         }
         if state == .expanded, e.momentumPhase != [] { return }
-        // Vertical → continuous control (volume). Mouse wheels report lines, not points.
+        // Vertical: scrolling UP tucks the island away (fast). Down does nothing.
+        // (Volume is on the keys and the sliders, never on scroll.)
         if abs(e.scrollingDeltaY) > abs(e.scrollingDeltaX) {
-            var dy = e.scrollingDeltaY * (e.hasPreciseScrollingDeltas ? 1 : 8)
-            if e.isDirectionInvertedFromDevice { dy = -dy }   // natural scrolling → "fingers up" is positive
-            if AppSettings.shared.scrollAction == .openClose {
-                // Fingers down pulls the island open, fingers up tucks it away.
-                if e.phase == .began { verticalAccumulator = 0 }
-                verticalAccumulator += dy
-                if verticalAccumulator < -40, state != .expanded { setState(.expanded); verticalAccumulator = 0; Haptics.tick() }
-                if verticalAccumulator > 40, state == .expanded { setState(restingState); verticalAccumulator = 0; Haptics.tick() }
-                return
+            var dy = e.scrollingDeltaY * (e.hasPreciseScrollingDeltas ? 1 : 8)   // wheels report lines
+            if e.isDirectionInvertedFromDevice { dy = -dy }   // "fingers / wheel up" is positive
+            if e.phase == .began || !e.hasPreciseScrollingDeltas { verticalAccumulator = 0 }
+            guard dy > 0, state >= .peek else { return }
+            verticalAccumulator += dy
+            if verticalAccumulator > (e.hasPreciseScrollingDeltas ? 12 : 4) {
+                verticalAccumulator = 0
+                hoverTask?.cancel()
+                setState(restingState, animation: Motion.quickClose)
+                Haptics.tick()
             }
-            activeModule?.handleVerticalScroll(dy)
             return
         }
         if e.phase == .began { swipeAccumulator = 0 }

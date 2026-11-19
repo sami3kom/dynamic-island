@@ -285,13 +285,6 @@ final class NowPlayingModule: IslandModule {
         }
     }
 
-    /// Two-finger scroll on the island = volume (≈ 250pt of travel for 0 → 100%).
-    func handleVerticalScroll(_ delta: CGFloat) {
-        guard AppSettings.shared.showVolume, output.canSetVolume else { return }
-        let base = output.isMuted ? 0 : output.volume
-        output.setVolume(base + Float(delta) / 250)
-    }
-
     func handleSwipe(_ direction: SwipeDirection) {
         send(direction == .left ? .next : .previous)
     }
