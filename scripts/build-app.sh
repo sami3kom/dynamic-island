@@ -68,7 +68,15 @@ cp THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/"
 
 echo "› Signing ($([[ $IDENTITY == - ]] && echo ad-hoc || echo $IDENTITY))"
 codesign --force "${KEYCHAIN_ARGS[@]}" --sign "$IDENTITY" "$APP/Contents/Resources/MediaRemoteAdapter/MediaRemoteAdapter.framework"
-codesign --force "${KEYCHAIN_ARGS[@]}" --sign "$IDENTITY" --identifier local.dynamicisland "$APP"
+if [[ "$IDENTITY" == "-" ]]; then
+    # Ad-hoc: by default macOS identifies the app by this build's hash, so every
+    # rebuild loses Calendar / Accessibility approval. Pin the identity to the
+    # bundle ID instead, so one approval survives rebuilds.
+    codesign --force --sign - --identifier local.dynamicisland \
+        -r='designated => identifier "local.dynamicisland"' "$APP"
+else
+    codesign --force "${KEYCHAIN_ARGS[@]}" --sign "$IDENTITY" --identifier local.dynamicisland "$APP"
+fi
 codesign --verify --strict "$APP"
 
 echo "✓ $APP ($VERSION, build $BUILD)"
