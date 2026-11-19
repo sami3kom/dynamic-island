@@ -53,7 +53,7 @@ private struct Look {
 
     var color: Color {
         // Opened from the switcher (no event showing): color by the live state.
-        guard module.isActive else {
+        guard module.isShowing else {
             if state.isLowPowerMode { return .yellow }
             if state.isCharging || state.isCharged { return .green }
             return state.percent <= 20 ? .red : .white
@@ -92,54 +92,36 @@ private struct Look {
     var showBolt: Bool { module.event == .charging }
 }
 
-// MARK: - Compact
+// MARK: - Banner (slim)
+//   ⚡ Charging                                   30%  [▮▮▯]
 
-struct BatteryCompactLeading: View {
-    let module: BatteryModule
-    var body: some View {
-        let look = Look(module: module)
-        GeometryReader { geo in
-            let h = geo.size.height
-            let inset = ((h - h * 0.68) / 2).rounded()
-            HStack(spacing: 5) {
-                Image(systemName: look.symbol)
-                    .font(.system(size: h * 0.4, weight: .semibold))
-                    .foregroundStyle(look.color)
-                    .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.bounce, value: module.event)
-                Text(look.label)
-                    .font(.system(size: h * 0.4, weight: .semibold))
-                    .foregroundStyle(look.color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .contentTransition(.opacity)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(.leading, inset + 4)
-            .animation(.snappy, value: module.event)
-        }
-    }
-}
-
-struct BatteryCompactTrailing: View {
+struct BatteryBanner: View {
     let module: BatteryModule
     var body: some View {
         let look = Look(module: module)
         let s = module.monitor.state
-        GeometryReader { geo in
-            let h = geo.size.height
-            let inset = ((h - h * 0.68) / 2).rounded()
-            HStack(spacing: 6) {
-                Text("\(s.percent)%")
-                    .font(.system(size: h * 0.4, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(look.color)
-                    .contentTransition(.numericText(value: Double(s.percent)))
-                BatteryGlyph(percent: s.percent, color: look.color, showBolt: look.showBolt, width: h * 0.85)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-            .padding(.trailing, inset + 4)
-            .animation(.snappy, value: s.percent)
+        HStack(spacing: 9) {
+            Image(systemName: look.symbol)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(look.color)
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: module.event)
+                .frame(width: 18)
+            Text(look.label)
+                .font(IslandType.slimTitle)
+                .foregroundStyle(look.color)
+                .lineLimit(1)
+                .contentTransition(.opacity)
+            Spacer(minLength: 6)
+            Text("\(s.percent)%")
+                .font(IslandType.value)
+                .foregroundStyle(look.color)
+                .contentTransition(.numericText(value: Double(s.percent)))
+            BatteryGlyph(percent: s.percent, color: look.color, showBolt: look.showBolt, width: 23)
         }
+        .frame(maxHeight: .infinity)
+        .animation(.snappy, value: module.event)
+        .animation(.snappy, value: s.percent)
     }
 }
 
@@ -150,26 +132,16 @@ struct BatteryLowPeek: View {
     var body: some View {
         let s = module.monitor.state
         let look = Look(module: module)
-        HStack(spacing: 10) {
+        RichBanner(title: "Low Battery", subtitle: detail(s)) {
             ZStack {
                 Circle().fill(look.color.opacity(0.18))
                 BatteryGlyph(percent: s.percent, color: look.color, width: 20)
             }
-            .frame(width: 32, height: 32)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Low Battery")
-                    .font(.system(size: 13, weight: .semibold))
-                Text(detail(s))
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.58))
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 6)
+        } accessory: {
             Text("\(s.percent)%")
                 .font(.system(size: 15, weight: .semibold).monospacedDigit())
                 .foregroundStyle(look.color)
         }
-        .padding(.horizontal, 2)
     }
 
     private func detail(_ s: BatteryMonitor.State) -> String {

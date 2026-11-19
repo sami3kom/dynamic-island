@@ -3,13 +3,12 @@ import Observation
 import SwiftUI
 
 /// Module 2: System HUD.
-///  • Volume / brightness changes → compact island with icon, % and level bar
-///    (replaces macOS's box, which is paused via `SystemOSD`).
-///  • Headphones / speakers connecting → "Connected" peek, even when nothing plays.
-///  • Hover while it's showing → "Sound & Display" card with both sliders.
+///  • Volume / brightness changes → slim banner under the band (icon, level
+///    bar, value). Whatever is playing stays visible above it.
+///  • Headphones / speakers connecting → "Connected" banner, even when nothing plays.
+///  • Hover the banner → "Sound & Display" card with both sliders.
 ///
-/// It is a *transient* module: highest priority, active only for a moment,
-/// then the registry falls back to Now Playing (or the bare notch).
+/// Transient: it never owns the island, it only announces.
 @MainActor
 @Observable
 final class SystemHUDModule: IslandModule {
@@ -22,7 +21,10 @@ final class SystemHUDModule: IslandModule {
     let priority = 100
 
     private(set) var kind: Kind = .volume
-    private(set) var isActive = false
+    var isActive: Bool { false }
+    var isTransient: Bool { true }
+    var peekStyle: PeekStyle { if case .route = kind { return .rich }; return .slim }
+    var peekDuration: TimeInterval? { if case .route = kind { return nil }; return Self.visibleFor }
     /// The device being announced. Separate from `kind` so a volume or
     /// brightness change during the banner can't blank it out.
     private(set) var announcedDevice: AudioOutputManager.Device?
@@ -35,16 +37,9 @@ final class SystemHUDModule: IslandModule {
     /// Used to stay up while the user is interacting with the expanded card,
     /// and to never interrupt another module's expanded card.
     @ObservationIgnored weak var controller: IslandController?
-    @ObservationIgnored private var hideTask: Task<Void, Never>?
 
     /// How long the level HUD stays after the last change.
     static let visibleFor: TimeInterval = 1.6
-
-    /// Wider slots than Now Playing: room for "icon 62" and a level bar.
-    var compactSideWidth: CGFloat? {
-        if case .route = kind { return nil }
-        return 74
-    }
 
     private var settings: AppSettings { AppSettings.shared }
 
@@ -164,43 +159,16 @@ final class SystemHUDModule: IslandModule {
         // Without replacing the system HUD, ours would just duplicate it.
         guard settings.replaceSystemHUD, isReplacingSystemHUD || force else { return }
         if newKind == .brightness, !display.isAvailable { return }
-        // Never take over another module's open card (Now Playing shows volume in its ring).
-        if let c = controller, c.state == .expanded, c.activeModule?.id != id { return }
-
+        // Inside an open card the controls show the level already.
+        if let c = controller, c.state == .expanded { return }
         withAnimation(.snappy) { kind = newKind }
-        activate()
-        scheduleHide(after: Self.visibleFor)
+        onPeek?()                     // shows, or extends, the banner
     }
 
     private func announce(_ device: AudioOutputManager.Device) {
         announcedDevice = device
         kind = .route(device)
-        activate()
         onPeek?()
-        // End just before the peek does, so the island returns straight to
-        // the previous module instead of flashing our compact view.
-        scheduleHide(after: max(settings.peekDuration - 0.05, 1))
-    }
-
-    private func activate() {
-        guard !isActive else { return }
-        isActive = true
-        onActiveChange?()
-    }
-
-    private func scheduleHide(after seconds: TimeInterval) {
-        hideTask?.cancel()
-        hideTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled, let self else { return }
-            // Pinned while the user is in our expanded card.
-            if let c = self.controller, c.state == .expanded, c.activeModule?.id == self.id {
-                self.scheduleHide(after: 0.8)
-                return
-            }
-            self.isActive = false
-            self.onActiveChange?()
-        }
     }
 
     // MARK: Dev hooks
@@ -217,11 +185,14 @@ final class SystemHUDModule: IslandModule {
 
     // MARK: Views
 
-    func compactLeading() -> AnyView { AnyView(HUDCompactLeading(hud: self)) }
-    func compactTrailing() -> AnyView { AnyView(HUDCompactTrailing(hud: self)) }
+    func compactLeading() -> AnyView { AnyView(EmptyView()) }
+    func compactTrailing() -> AnyView { AnyView(EmptyView()) }
     func expanded() -> AnyView { AnyView(HUDExpanded(hud: self)) }
     func peekView() -> AnyView? {
-        guard let d = announcedDevice else { return nil }
-        return AnyView(RoutePeek(device: d, accent: .white))
+        if case .route = kind {
+            guard let d = announcedDevice else { return nil }
+            return AnyView(RoutePeek(device: d))
+        }
+        return AnyView(HUDBanner(hud: self))
     }
 }

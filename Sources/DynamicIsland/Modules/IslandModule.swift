@@ -8,6 +8,9 @@ protocol IslandModule: AnyObject {
     /// Higher wins when several modules are active at once.
     var priority: Int { get }
     var isActive: Bool { get }
+    /// Transient modules (volume, battery events) never own the island: they
+    /// only announce, as a banner under the current activity.
+    var isTransient: Bool { get }
 
     /// Set by the registry: call when `isActive` flips.
     var onActiveChange: (() -> Void)? { get set }
@@ -19,6 +22,13 @@ protocol IslandModule: AnyObject {
     func expanded() -> AnyView
     /// Medium banner for system-initiated announcements. nil → no peek for this module.
     func peekView() -> AnyView?
+    /// Height of the banner row: `.slim` (one line) or `.rich` (two lines + tile).
+    var peekStyle: PeekStyle { get }
+    /// How long its banner stays (nil = the user's peek duration).
+    var peekDuration: TimeInterval? { get }
+    /// Tiny view for the bubble beside the island when this is the SECOND
+    /// activity (iOS "minimal"). nil = never shown as a bubble.
+    func minimalView() -> AnyView?
     /// Icon in the expanded card's module switcher (nil = not switchable).
     var switcherSymbol: String? { get }
     /// Whether its card can be opened from the switcher right now.
@@ -38,10 +48,17 @@ extension IslandModule {
     func handleSwipe(_ direction: SwipeDirection) {}
     func handleVerticalScroll(_ delta: CGFloat) {}
     func peekView() -> AnyView? { nil }
+    var isTransient: Bool { false }
+    var peekStyle: PeekStyle { .rich }
+    var peekDuration: TimeInterval? { nil }
+    func minimalView() -> AnyView? { nil }
     var compactSideWidth: CGFloat? { nil }
     var switcherSymbol: String? { nil }
     var isAvailableInSwitcher: Bool { isActive }
 }
+
+/// Banner heights shared by every module, so announcements look like one family.
+enum PeekStyle { case slim, rich }
 
 /// Holds all modules and tells the controller which one should be shown.
 @MainActor
@@ -64,17 +81,21 @@ final class ModuleRegistry {
         }
         module.onActiveChange = { [weak self] in self?.refresh() }
         module.onPeek = { [weak self, weak module] in
-            guard let self, let module, self.controller.activeModule?.id == module.id else { return }
-            self.controller.peek()
+            guard let self, let module else { return }
+            self.controller.peek(from: module, duration: module.peekDuration)
         }
         modules.append(module)
         refresh()
     }
 
+    /// Primary = most important ongoing activity (owns the band beside the
+    /// notch); secondary = the next one that can show a bubble.
     func refresh() {
-        let winner = modules
-            .filter(\.isActive)
-            .max(by: { $0.priority < $1.priority })
-        controller.setActiveModule(winner)
+        let ranked = modules
+            .filter { $0.isActive && !$0.isTransient }
+            .sorted { $0.priority > $1.priority }
+        let primary = ranked.first
+        let secondary = ranked.dropFirst().first { $0.minimalView() != nil }
+        controller.setActiveModule(primary, secondary: secondary)
     }
 }

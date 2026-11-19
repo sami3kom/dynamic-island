@@ -43,6 +43,28 @@ struct IslandView: View {
         let g = controller.geometry
 
         ZStack(alignment: .top) {
+            island(metrics: m, state: state, geometry: g)
+            if state == .compact, let second = controller.secondaryModule, let mini = second.minimalView() {
+                SecondaryBubble(content: mini, size: m.bubbleSize, attached: m.style == .notch)
+                    .id(second.id)
+                    .offset(x: g.size.width / 2 + m.bubbleGap + m.bubbleSize.width / 2)
+                    .transition(.asymmetric(
+                        insertion: .scale(scale: 0.4, anchor: .leading).combined(with: .opacity)
+                            .combined(with: .offset(x: -m.bubbleSize.width)),
+                        removal: .scale(scale: 0.4, anchor: .leading).combined(with: .opacity)
+                            .combined(with: .offset(x: -m.bubbleSize.width))))
+                    .onTapGesture {
+                        controller.selectModule(second.id)
+                        controller.setState(.expanded)
+                    }
+            }
+        }
+        .padding(.top, m.topInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func island(metrics m: IslandMetrics, state: IslandState, geometry g: IslandGeometry) -> some View {
+        ZStack(alignment: .top) {
             content(metrics: m, state: state, geometry: g)
         }
         .environment(\.islandNamespace, ns)
@@ -57,8 +79,6 @@ struct IslandView: View {
         .shadow(color: .black.opacity(state >= .peek ? 0.4 : 0), radius: 14, y: 6)
         .contentShape(Rectangle())
         .onTapGesture { if state != .expanded { controller.setState(.expanded) } }
-        .padding(.top, m.topInset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     @ViewBuilder
@@ -70,24 +90,41 @@ struct IslandView: View {
             EmptyView()
 
         case .compact:
-            HStack(spacing: 0) {
-                (module?.compactLeading() ?? AnyView(EmptyView()))
-                    .frame(width: controller.compactSide, height: m.core.height)
-                    .transition(.islandCompact(from: .trailing))
-                Color.clear.frame(width: m.compactCenterGap)
-                (module?.compactTrailing() ?? AnyView(EmptyView()))
-                    .frame(width: controller.compactSide, height: m.core.height)
-                    .transition(.islandCompact(from: .leading))
-            }
-            .padding(.horizontal, g.shoulder)
-            .foregroundStyle(.white)
+            band(module, metrics: m)
+                .padding(.horizontal, g.shoulder)
+                .foregroundStyle(.white)
 
         case .peek:
+            let announcer = controller.announcer
+            let style = announcer?.peekStyle ?? .rich
+            // Someone else is announcing → the band keeps showing the current
+            // activity (music art + equalizer stay put), the banner slides under it.
+            let keepBand = m.style == .notch && module != nil && announcer?.id != module?.id
             VStack(spacing: 0) {
-                Color.clear.frame(height: m.style == .notch ? m.core.height : 6)
-                (module?.peekView() ?? AnyView(EmptyView()))
-                    .frame(height: m.peekContentHeight)
-                    .padding(.horizontal, 10)
+                ZStack {
+                    Color.clear
+                    if keepBand {
+                        // Slots follow the wider shape, lined up with the banner's columns.
+                        HStack(spacing: 0) {
+                            (module?.compactLeading() ?? AnyView(EmptyView()))
+                                .frame(width: controller.compactSide, height: m.core.height)
+                            Spacer(minLength: m.compactCenterGap)
+                            (module?.compactTrailing() ?? AnyView(EmptyView()))
+                                .frame(width: controller.compactSide, height: m.core.height)
+                        }
+                        .padding(.horizontal, 5)
+                        .transition(.opacity)
+                    }
+                }
+                .frame(height: m.style == .notch ? m.core.height : 5)
+                ZStack {
+                    (announcer?.peekView() ?? AnyView(EmptyView()))
+                        .id(announcer?.id ?? "none")
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                }
+                .frame(height: m.peekContentHeight(style))
+                .padding(.horizontal, style == .rich ? 10 : 12)
+                .animation(Motion.resize, value: announcer?.id)
             }
             .padding(.horizontal, g.shoulder)
             .foregroundStyle(.white)
@@ -132,6 +169,41 @@ struct IslandView: View {
             .foregroundStyle(.white)
             .transition(.islandExpanded)
         }
+    }
+}
+
+extension IslandView {
+    /// The strip beside the camera: leading slot · notch gap · trailing slot.
+    @ViewBuilder
+    fileprivate func band(_ module: (any IslandModule)?, metrics m: IslandMetrics) -> some View {
+        HStack(spacing: 0) {
+            (module?.compactLeading() ?? AnyView(EmptyView()))
+                .frame(width: controller.compactSide, height: m.core.height)
+                .transition(.islandCompact(from: .trailing))
+            Color.clear.frame(width: m.compactCenterGap)
+            (module?.compactTrailing() ?? AnyView(EmptyView()))
+                .frame(width: controller.compactSide, height: m.core.height)
+                .transition(.islandCompact(from: .leading))
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Second activity: a small tab beside the island (iOS "minimal").
+private struct SecondaryBubble: View {
+    let content: AnyView
+    let size: CGSize
+    let attached: Bool
+
+    var body: some View {
+        content
+            .frame(width: size.width, height: size.height)
+            .foregroundStyle(.white)
+            .background(.black)
+            .clipShape(IslandShape(shoulderRadius: attached ? 4 : 0,
+                                   bottomRadius: attached ? size.height * 0.42 : size.height / 2,
+                                   attached: attached))
+            .contentShape(Rectangle())
     }
 }
 

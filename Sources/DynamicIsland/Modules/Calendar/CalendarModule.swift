@@ -3,11 +3,11 @@ import Observation
 import SwiftUI
 
 /// Module 4: Calendar.
-///  • Countdown in the compact island from `lead` minutes before a meeting
-///    until 10 min after it starts — but only when nothing more important is
-///    showing (music wins; priority below Now Playing).
-///  • Peeks at the lead time, 1 minute before, and at start — these jump in
-///    front of music for a moment (priority bumps while announcing).
+///  • Countdown from `lead` minutes before a meeting until 10 min after it
+///    starts: in the band when nothing plays, otherwise as a small bubble
+///    beside the island (music keeps the band).
+///  • Banners at the lead time, 1 minute before, and at start, sliding out
+///    under whatever is playing.
 ///  • Expanded: agenda card with Join button and the rest of today.
 @MainActor
 @Observable
@@ -30,8 +30,9 @@ final class CalendarModule: IslandModule {
 
     private var settings: AppSettings { AppSettings.shared }
 
-    /// Below Now Playing (50) normally; above it while announcing.
-    var priority: Int { announcing != nil ? 95 : 40 }
+    /// Below Now Playing (50): music keeps the band, the meeting gets the bubble.
+    let priority = 40
+    var peekDuration: TimeInterval? { max(settings.peekDuration + 1.5, 4.5) }
 
     /// The meeting the island is about: next one, if inside the window.
     var current: CalendarMonitor.Meeting? {
@@ -97,21 +98,19 @@ final class CalendarModule: IslandModule {
             announcement = kind
             announcing = m
         }
-        onActiveChange?()      // priority jumped → registry puts us in front
+        onActiveChange?()      // may start the countdown (band or bubble)
         onPeek?()
         announceEndTask?.cancel()
         announceEndTask = Task { [weak self] in
             guard let self else { return }
-            try? await Task.sleep(for: .seconds(max(self.settings.peekDuration + 1.5, 4.5) - 0.05))
+            try? await Task.sleep(for: .seconds((self.peekDuration ?? 4.5) + 0.3))
             guard !Task.isCancelled else { return }
-            if let c = self.controller, c.state == .expanded, c.activeModule?.id == self.id {
-                // User is reading the card: keep priority until they leave.
-                while let c = self.controller, c.state == .expanded, c.activeModule?.id == self.id, !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(0.8))
-                }
+            // Keep the meeting while the user is reading its card.
+            while let c = self.controller, c.state == .expanded, c.expandedModule?.id == self.id, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(0.8))
             }
             self.announcing = nil
-            self.onActiveChange?()   // drop back below music
+            self.onActiveChange?()
             self.scheduleNextAnnouncement()
         }
         scheduleNextAnnouncement()
@@ -159,4 +158,5 @@ final class CalendarModule: IslandModule {
     func compactTrailing() -> AnyView { AnyView(CalendarCompactTrailing(module: self)) }
     func expanded() -> AnyView { AnyView(CalendarExpanded(module: self)) }
     func peekView() -> AnyView? { AnyView(CalendarPeek(module: self)) }
+    func minimalView() -> AnyView? { AnyView(CalendarMinimal(module: self)) }
 }

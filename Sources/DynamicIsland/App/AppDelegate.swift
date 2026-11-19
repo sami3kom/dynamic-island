@@ -102,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func debugExpand() { controller.setState(.expanded) }
-    @objc private func debugPeek() { controller.peek() }
+    @objc private func debugPeek() { controller.peek(from: nowPlaying) }
     @objc private func debugRoutePeek() { systemHUD.debugRoutePeek() }
     @objc private func debugBattery(_ note: Notification) {
         battery.debugPost(note.name.rawValue.replacingOccurrences(of: "dynamicisland.debug.battery_", with: ""))

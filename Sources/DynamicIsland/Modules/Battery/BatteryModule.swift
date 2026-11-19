@@ -1,11 +1,11 @@
 import Observation
 import SwiftUI
 
-/// Module 3: Battery. Transient like the System HUD — appears only when
-/// something happens, then hands the island back.
-///   • charger in / out, charged, Low Power Mode → compact (iPhone style)
-///   • low battery (20 / 10 / 5 %) → peek banner (more urgent)
-///   • hover while showing → Battery card with details
+/// Module 3: Battery. Transient like the System HUD: it only announces, as a
+/// banner under whatever is playing.
+///   • charger in / out, charged, Low Power Mode → slim banner
+///   • low battery (20 / 10 / 5 %) → rich banner (more urgent, stays longer)
+///   • hover the banner → Battery card with details
 @MainActor
 @Observable
 final class BatteryModule: IslandModule {
@@ -23,7 +23,15 @@ final class BatteryModule: IslandModule {
 
     let monitor = BatteryMonitor()
     private(set) var event: Event = .charging
-    private(set) var isActive = false
+    /// An event banner is up (colors follow the event, not just the state).
+    private(set) var isShowing = false
+    var isActive: Bool { false }
+    var isTransient: Bool { true }
+    var peekStyle: PeekStyle { if case .low = event { return .rich }; return .slim }
+    var peekDuration: TimeInterval? {
+        if case .low = event { return max(settings.peekDuration + 1.5, 4) }
+        return Self.compactDuration
+    }
 
     @ObservationIgnored var onActiveChange: (() -> Void)?
     @ObservationIgnored var onPeek: (() -> Void)?
@@ -36,7 +44,6 @@ final class BatteryModule: IslandModule {
     static let thresholds = [20, 10, 5]
     static let compactDuration: TimeInterval = 2.6
 
-    var compactSideWidth: CGFloat? { 80 }
     var switcherSymbol: String? { "battery.75percent" }
     var isAvailableInSwitcher: Bool { monitor.state.hasBattery }
     private var settings: AppSettings { AppSettings.shared }
@@ -90,29 +97,13 @@ final class BatteryModule: IslandModule {
 
     private func post(_ e: Event) {
         withAnimation(.snappy) { event = e }
-        if !isActive {
-            isActive = true
-            onActiveChange?()
-        }
-        if case .low = e {
-            onPeek?()                                   // urgent → banner under the notch
-            scheduleHide(after: max(settings.peekDuration + 1.5, 4) - 0.05)
-        } else {
-            scheduleHide(after: Self.compactDuration)
-        }
-    }
-
-    private func scheduleHide(after seconds: TimeInterval) {
+        isShowing = true
+        onPeek?()
         hideTask?.cancel()
         hideTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled, let self else { return }
-            if let c = self.controller, c.state == .expanded, c.activeModule?.id == self.id {
-                self.scheduleHide(after: 0.8)          // pinned while the card is open
-                return
-            }
-            self.isActive = false
-            self.onActiveChange?()
+            try? await Task.sleep(for: .seconds((self?.peekDuration ?? 3) + 0.4))
+            guard !Task.isCancelled else { return }
+            self?.isShowing = false
         }
     }
 
@@ -167,11 +158,11 @@ final class BatteryModule: IslandModule {
 
     // MARK: Views
 
-    func compactLeading() -> AnyView { AnyView(BatteryCompactLeading(module: self)) }
-    func compactTrailing() -> AnyView { AnyView(BatteryCompactTrailing(module: self)) }
+    func compactLeading() -> AnyView { AnyView(EmptyView()) }
+    func compactTrailing() -> AnyView { AnyView(EmptyView()) }
     func expanded() -> AnyView { AnyView(BatteryExpanded(module: self)) }
     func peekView() -> AnyView? {
-        guard case .low = event else { return nil }
-        return AnyView(BatteryLowPeek(module: self))
+        if case .low = event { return AnyView(BatteryLowPeek(module: self)) }
+        return AnyView(BatteryBanner(module: self))
     }
 }

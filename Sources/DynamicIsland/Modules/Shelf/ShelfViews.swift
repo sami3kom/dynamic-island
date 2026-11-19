@@ -87,12 +87,12 @@ private struct DropTargets: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(active ? tint.opacity(0.18) : .white.opacity(0.05))
+                .fill(active ? tint.opacity(0.16) : .white.opacity(0.04))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: active ? [] : [5, 4]))
-                .foregroundStyle(active ? tint.opacity(0.8) : .white.opacity(0.25))
+                .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: active ? [] : [4, 4]))
+                .foregroundStyle(active ? tint.opacity(0.7) : .white.opacity(0.16))
         )
         .scaleEffect(active ? 1.03 : 1)
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: active)

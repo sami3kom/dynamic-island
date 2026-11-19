@@ -450,4 +450,5 @@ final class NowPlayingModule: IslandModule {
     func compactTrailing() -> AnyView { AnyView(NowPlayingCompactTrailing(model: self)) }
     func expanded() -> AnyView { AnyView(NowPlayingExpanded(model: self)) }
     func peekView() -> AnyView? { AnyView(NowPlayingPeek(model: self)) }
+    func minimalView() -> AnyView? { AnyView(NowPlayingMinimal(model: self)) }
 }

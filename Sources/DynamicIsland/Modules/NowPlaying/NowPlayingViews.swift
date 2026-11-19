@@ -43,6 +43,15 @@ struct NowPlayingCompactTrailing: View {
     }
 }
 
+// MARK: - Minimal (bubble beside the island when another activity leads)
+
+struct NowPlayingMinimal: View {
+    let model: NowPlayingModule
+    var body: some View {
+        EqualizerView(isPlaying: model.isPlaying, color: model.accent, barCount: 3, height: 11)
+    }
+}
+
 // MARK: - Peek (system-initiated)
 
 /// One row under the notch. Two layouts:
@@ -54,7 +63,7 @@ struct NowPlayingPeek: View {
     var body: some View {
         Group {
             if case .route(let device) = model.peekReason {
-                RoutePeek(device: device, accent: model.accent)
+                RoutePeek(device: device)
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
             } else {
                 trackRow
@@ -62,26 +71,14 @@ struct NowPlayingPeek: View {
             }
         }
         .animation(.snappy, value: model.peekReason)
-        .padding(.horizontal, 2)
     }
 
     private var trackRow: some View {
-        HStack(spacing: 10) {
+        RichBanner(title: model.track.title, subtitle: model.track.artist) {
             ArtworkView(image: model.artwork, size: 32, radius: 8)
                 .islandMatched("artwork")
                 .id(model.trackID)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(model.track.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-                if let artist = model.track.artist {
-                    Text(artist)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.58))
-                        .lineLimit(1)
-                }
-            }
-            Spacer(minLength: 6)
+        } accessory: {
             reasonGlyph
                 .frame(width: 22, height: 22)
         }
@@ -107,35 +104,18 @@ struct NowPlayingPeek: View {
     }
 }
 
-/// "Connected · AirPods Pro" — like the iPhone's headphone banner.
+/// "Connected / AirPods Pro", like the iPhone's headphone banner.
 struct RoutePeek: View {
     let device: AudioOutputManager.Device
-    let accent: Color
-    @State private var appeared = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            ZStack {
-                Circle().fill(.white.opacity(0.12))
-                Image(systemName: device.symbol)
-                    .font(.system(size: 15, weight: .medium))
-                    .symbolEffect(.bounce, value: appeared)
-            }
-            .frame(width: 32, height: 32)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Connected")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.58))
-                Text(device.name)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 6)
+        RichBanner(title: device.name, subtitle: "Connected", titleFirst: false) {
+            BannerGlyphTile(symbol: device.symbol)
+        } accessory: {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 16))
                 .foregroundStyle(.green)
         }
-        .onAppear { appeared = true }
     }
 }
 
@@ -240,21 +220,18 @@ struct NowPlayingExpanded: View {
             .onHover { h in withAnimation(.easeOut(duration: 0.15)) { headerHover = h } }
             .help("Show or minimize \(model.appName ?? "the player")")
 
-            // Right column: live equalizer on top, output route below (iOS AirPlay spot).
-            VStack(alignment: .trailing) {
-                EqualizerView(isPlaying: model.isPlaying, color: model.accent, barCount: 5, height: 16)
-                    .frame(width: 24, height: 18)
-                Spacer(minLength: 0)
-                if settings.showVolume {
-                    RouteButton(device: model.output.current,
-                                volume: model.output.canSetVolume ? model.output.volume : nil,
-                                isMuted: model.output.isMuted,
-                                isOpen: showOutput, accent: model.accent) {
-                        setOutput(!showOutput)
-                    }
+            Spacer(minLength: 4)
+            // Output route (iOS AirPlay spot). The equalizer lives in the
+            // compact band only, so the title gets the full width here.
+            if settings.showVolume {
+                RouteButton(device: model.output.current,
+                            volume: model.output.canSetVolume ? model.output.volume : nil,
+                            isMuted: model.output.isMuted,
+                            isOpen: showOutput, accent: model.accent) {
+                    setOutput(!showOutput)
                 }
+                .padding(.trailing, 3)
             }
-            .frame(height: 48)
         }
     }
 

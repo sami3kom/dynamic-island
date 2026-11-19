@@ -69,8 +69,18 @@ struct IslandMetrics {
 
     /// Peek banner: wider than compact, narrower than expanded (≈ 2.05× notch).
     var peekWidth: CGFloat { max(min(max(core.width * 2.05, 300), 360), core.width + compactSide * 2 + 24).rounded() }
-    /// Height of the peek content row below the notch.
-    var peekContentHeight: CGFloat { (core.height * 1.5).rounded() }   // 42pt
+    /// Height of the banner row below the notch: rich = two lines + 32pt tile,
+    /// slim = one line (volume, charging).
+    func peekContentHeight(_ style: PeekStyle) -> CGFloat {
+        style == .rich ? (core.height * 1.5).rounded() : (core.height * 0.86).rounded()   // 42 / 24pt
+    }
+
+    /// Secondary-activity bubble: a small notch-like tab (notch style) or a
+    /// circle (island style), beside the compact island.
+    var bubbleSize: CGSize {
+        style == .notch ? CGSize(width: core.height + 8, height: core.height) : CGSize(width: core.height, height: core.height)
+    }
+    var bubbleGap: CGFloat { 6 }
 
     /// Space reserved at the top of expanded content (camera housing / pill padding).
     var expandedTopClearance: CGFloat {
@@ -92,8 +102,10 @@ struct IslandMetrics {
     // MARK: Geometry per state
 
     func geometry(for state: IslandState, expandedContentHeight: CGFloat,
-                  compactSide sideOverride: CGFloat? = nil) -> IslandGeometry {
+                  compactSide sideOverride: CGFloat? = nil, peekStyle: PeekStyle = .rich) -> IslandGeometry {
         let compactSide = sideOverride ?? self.compactSide
+        let peekContentHeight = peekContentHeight(peekStyle)
+        let peekPad: CGFloat = peekStyle == .rich ? 8 : 7
         switch style {
         case .notch:
             switch state {
@@ -109,9 +121,9 @@ struct IslandMetrics {
             case .peek:
                 let s: CGFloat = 9
                 return IslandGeometry(
-                    size: CGSize(width: peekWidth + s * 2, height: core.height + peekContentHeight + 8),
+                    size: CGSize(width: peekWidth + s * 2, height: core.height + peekContentHeight + peekPad),
                     shoulder: s,
-                    radius: 8 + 10)                 // 32pt artwork radius 8 + inset 10
+                    radius: peekStyle == .rich ? 8 + 10 : 14)   // 32pt tile radius 8 + inset 10
             case .expanded:
                 let s: CGFloat = 12
                 let h = expandedTopClearance + expandedContentHeight + expandedPadding
@@ -129,7 +141,7 @@ struct IslandMetrics {
                     size: CGSize(width: core.width + compactSide * 2, height: core.height),
                     shoulder: 0, radius: core.height / 2)
             case .peek:
-                let h = peekContentHeight + 12
+                let h = peekContentHeight + (peekStyle == .rich ? 12 : 10)
                 return IslandGeometry(size: CGSize(width: peekWidth, height: h), shoulder: 0, radius: h / 2)
             case .expanded:
                 let h = expandedTopClearance + expandedContentHeight + expandedPadding

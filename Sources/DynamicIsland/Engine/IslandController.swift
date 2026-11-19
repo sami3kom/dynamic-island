@@ -13,6 +13,10 @@ final class IslandController {
     private(set) var state: IslandState = .collapsed
     private(set) var metrics: IslandMetrics
     private(set) var activeModule: (any IslandModule)?
+    /// Second ongoing activity, shown as a small bubble beside the island.
+    private(set) var secondaryModule: (any IslandModule)?
+    /// Module whose banner is showing under the band (peek state).
+    private(set) var announcer: (any IslandModule)?
     /// Module picked in the expanded card's switcher (nil = the active one).
     private(set) var selectedModuleID: String?
     /// Provided by the registry: modules that can be switched to.
@@ -24,7 +28,9 @@ final class IslandController {
     /// else the first switchable one (so hovering an idle notch is useful).
     var expandedModule: (any IslandModule)? {
         let options = switcherModules
-        if let id = selectedModuleID, let m = options.first(where: { $0.id == id }) ?? (activeModule?.id == id ? activeModule : nil) {
+        if let id = selectedModuleID,
+           let m = options.first(where: { $0.id == id })
+            ?? [activeModule, secondaryModule, pinnedModule].compactMap({ $0 }).first(where: { $0.id == id }) {
             return m
         }
         return activeModule ?? options.first
@@ -35,12 +41,15 @@ final class IslandController {
         withAnimation(Motion.resize) { selectedModuleID = id }
     }
 
+    /// A module opened from its banner that isn't in the switcher (volume).
+    @ObservationIgnored private var pinnedModule: (any IslandModule)?
+
     /// Natural height of the expanded module content (measured by the view).
     private(set) var expandedContentHeight: CGFloat = 96
 
     var geometry: IslandGeometry {
         metrics.geometry(for: state, expandedContentHeight: expandedContentHeight,
-                         compactSide: compactSide)
+                         compactSide: compactSide, peekStyle: announcer?.peekStyle ?? .rich)
     }
 
     /// Compact slot width for the active module (symmetric around the notch).
@@ -61,6 +70,7 @@ final class IslandController {
     @ObservationIgnored private var isHovering = false
     @ObservationIgnored private var swipeAccumulator: CGFloat = 0
     @ObservationIgnored private var lastSwipe = Date.distantPast
+    @ObservationIgnored private var lastMouse = NSPoint(x: -1, y: -1)
 
     // MARK: Full screen
 
@@ -128,7 +138,7 @@ final class IslandController {
     func applyVisibility() {
         guard let panel else { return }
         let suppressed = AppSettings.shared.hideInFullScreen && fullScreen.isFullScreen
-        let exempt = activeModule.map { showsInFullScreen?($0) ?? false } ?? false
+        let exempt = announcer.map { showsInFullScreen?($0) ?? false } ?? false
         let hidden = suppressed && !exempt
         if hidden != isHiddenForFullScreen {
             isHiddenForFullScreen = hidden
@@ -163,7 +173,8 @@ final class IslandController {
             target = metrics.panelSize
         } else {
             let g = metrics.geometry(for: .compact, expandedContentHeight: 0, compactSide: compactSide)
-            target = CGSize(width: g.size.width + 80, height: g.size.height + metrics.topInset + 24)
+            let bubble = (metrics.bubbleSize.width + metrics.bubbleGap) * 2
+            target = CGSize(width: g.size.width + bubble + 40, height: g.size.height + metrics.topInset + 24)
         }
         let apply = { [weak self] in
             guard let self, let panel = self.panel, let screen = self.screen else { return }
@@ -193,11 +204,21 @@ final class IslandController {
 
     func setState(_ newState: IslandState) {
         guard newState != state else { return }
+        // Opening while a banner shows → open the card of what is announced.
+        if newState == .expanded, state == .peek, selectedModuleID == nil,
+           let a = announcer, a.id != activeModule?.id {
+            pinnedModule = a
+            selectedModuleID = a.id
+        }
         if newState >= .peek { fitPanel(for: newState) }   // make room first, then animate into it
         withAnimation(newState > state ? Motion.open : Motion.close) {
             state = newState
         }
-        if newState < .expanded { selectedModuleID = nil }   // next open starts on the active module
+        if newState < .expanded { selectedModuleID = nil; pinnedModule = nil }   // next open starts on the active module
+        if newState != .peek, announcer != nil {
+            announcer = nil
+            applyVisibility()
+        }
         fitPanel()
         updateMouseInteraction()
     }
@@ -206,12 +227,25 @@ final class IslandController {
         setState(state == .expanded ? restingState : .expanded)
     }
 
-    func setActiveModule(_ module: (any IslandModule)?) {
+    func setActiveModule(_ module: (any IslandModule)?, secondary: (any IslandModule)? = nil) {
+        if secondary?.id != secondaryModule?.id {
+            withAnimation(Motion.open) { secondaryModule = secondary }
+            updateMouseInteraction()
+        }
         guard module?.id != activeModule?.id else { return }
         withAnimation(Motion.open) { activeModule = module }
-        if state != .expanded { setState(restingState) }
+        if state < .peek { setState(restingState) }
         fitPanel()   // compact width depends on the module
         applyVisibility()
+    }
+
+    /// Bubble beside the compact island, in screen coordinates (nil = none).
+    private var bubbleScreenRect: CGRect? {
+        guard let screen, secondaryModule != nil, state == .compact else { return nil }
+        let island = metrics.screenRect(for: geometry, on: screen)
+        let b = metrics.bubbleSize
+        return CGRect(x: island.maxX + metrics.bubbleGap, y: screen.frame.maxY - metrics.topInset - b.height,
+                      width: b.width, height: b.height)
     }
 
     func updateExpandedContentHeight(_ h: CGFloat) {
@@ -220,12 +254,26 @@ final class IslandController {
         withAnimation(Motion.resize) { expandedContentHeight = h }
     }
 
-    /// System-initiated announcement: show the medium "peek" banner, then
-    /// return to rest. Never interrupts the user (hovering / expanded).
-    func peek(duration: TimeInterval? = nil) {
+    /// System-initiated announcement: a banner slides out under the band
+    /// (the band keeps showing the current activity), then the island goes
+    /// back to rest. A newer banner replaces the current one. Never
+    /// interrupts the user (hovering / expanded).
+    func peek(from module: (any IslandModule)? = nil, duration: TimeInterval? = nil) {
         let duration = duration ?? AppSettings.shared.peekDuration
-        guard !isHovering, state < .peek, activeModule?.peekView() != nil else { return }
-        setState(.peek)
+        guard let module = module ?? activeModule, module.peekView() != nil,
+              !isHovering, state <= .peek else { return }
+        if module.id != announcer?.id {
+            if state == .peek {
+                withAnimation(Motion.resize) { announcer = module }
+            } else {
+                announcer = module
+            }
+            applyVisibility()
+        }
+        if state != .peek {
+            fitPanel(for: .peek)
+            setState(.peek)
+        }
         peekTask?.cancel()
         peekTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(duration))
@@ -363,17 +411,32 @@ final class IslandController {
         var hot = metrics.screenRect(for: geometry, on: screen)
         // Collapsed notch: also react on the menu-bar strip right beside it.
         if state == .collapsed { hot = hot.insetBy(dx: -8, dy: 0) }
-        let inside = hot.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
+        let mouse = NSEvent.mouseLocation
+        let onBubble = bubbleScreenRect?.insetBy(dx: -2, dy: -2).contains(mouse) ?? false
+        let inside = hot.insetBy(dx: -2, dy: -2).contains(mouse) || onBubble
         panel.ignoresMouseEvents = !inside
+
+        // The island grew under a pointer that is just resting there (a
+        // banner or bubble appeared): clickable, but don't open by itself.
+        let moved = mouse != lastMouse
+        lastMouse = mouse
+        if inside, !isHovering, !moved { return }
 
         guard inside != isHovering else { return }
         isHovering = inside
         if inside { peekTask?.cancel() }
+        // Open on what the pointer is over: the bubble's activity, or the
+        // banner that is showing (e.g. volume → Sound & Display card).
+        let target: (any IslandModule)? = onBubble ? secondaryModule : (state == .peek ? announcer : nil)
         hoverTask?.cancel()
         hoverTask = Task { [weak self] in
             let delay = inside ? Motion.hoverOpenDelay : Motion.hoverCloseDelay
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled, let self else { return }
+            if inside, let target, target.id != self.activeModule?.id {
+                self.pinnedModule = target
+                self.selectedModuleID = target.id
+            }
             self.setState(inside ? .expanded : self.restingState)
         }
     }

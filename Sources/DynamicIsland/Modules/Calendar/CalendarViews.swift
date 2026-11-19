@@ -87,6 +87,40 @@ struct CalendarCompactTrailing: View {
     }
 }
 
+// MARK: - Minimal (bubble while music has the band)
+
+/// Minutes left inside a ring that drains in the calendar's color; green dot
+/// once it has started.
+struct CalendarMinimal: View {
+    let module: CalendarModule
+    private var lead: Double { Double(AppSettings.shared.calendarLeadMinutes) }
+
+    var body: some View {
+        if let m = module.current {
+            TimelineView(.periodic(from: .now, by: 5)) { ctx in
+                let mins = m.minutesUntilStart(from: ctx.date)
+                let color = Color(nsColor: m.calendarColor)
+                ZStack {
+                    Circle().stroke(.white.opacity(0.14), lineWidth: 2)
+                    Circle()
+                        .trim(from: 0, to: mins > 0 ? min(1, CGFloat(Double(mins) / lead)) : 1)
+                        .stroke(mins > 0 ? color : .green, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    if mins > 0 {
+                        Text("\(min(mins, 99))")
+                            .font(.system(size: 8.5, weight: .bold).monospacedDigit())
+                            .contentTransition(.numericText())
+                    } else {
+                        Circle().fill(.green).frame(width: 5, height: 5)
+                    }
+                }
+                .frame(width: 17, height: 17)
+                .animation(.snappy, value: mins)
+            }
+        }
+    }
+}
+
 // MARK: - Peek
 
 struct CalendarPeek: View {
