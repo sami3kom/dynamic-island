@@ -155,82 +155,32 @@ struct BatteryLowPeek: View {
 struct BatteryExpanded: View {
     let module: BatteryModule
 
+    /// Just the two facts that matter: how full, and what it's doing.
     var body: some View {
         let s = module.monitor.state
-        let h = module.monitor.health
         let look = Look(module: module)
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 14) {
-                BatteryGlyph(percent: s.percent, color: look.color, showBolt: s.isCharging, width: 54)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(s.percent)%")
-                        .font(.system(size: 24, weight: .semibold).monospacedDigit())
-                        .contentTransition(.numericText(value: Double(s.percent)))
-                    Text(statusLine(s))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.6))
-                }
-                Spacer()
-                if s.isLowPowerMode {
-                    Label("Low Power", systemImage: "leaf.fill")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(.yellow)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Capsule().fill(.yellow.opacity(0.15)))
-                }
+        HStack(alignment: .center, spacing: 16) {
+            BatteryGlyph(percent: s.percent, color: look.color, showBolt: s.isCharging, width: 50)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(s.percent)%")
+                    .font(.system(size: 26, weight: .semibold).monospacedDigit())
+                    .contentTransition(.numericText(value: Double(s.percent)))
+                Text(statusLine(s))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(look.color == .white ? IslandType.secondary : look.color.opacity(0.9))
+                    .contentTransition(.opacity)
             }
-
-            // Details: two columns, label over value (no separators).
-            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading),
-                                GridItem(.flexible(), alignment: .leading)], spacing: 10) {
-                if let w = s.adapterWatts, s.isPluggedIn {
-                    Detail(title: "Power adapter", value: "\(w) W", symbol: "powerplug.portrait.fill")
-                }
-                if let c = h.maximumCapacity {
-                    Detail(title: "Maximum capacity", value: "\(c)%", symbol: "heart.fill")
-                }
-                if let n = h.cycleCount {
-                    Detail(title: "Cycle count", value: "\(n)", symbol: "arrow.triangle.2.circlepath")
-                }
-                if let t = h.temperatureC {
-                    Detail(title: "Temperature", value: String(format: "%.0f °C", t), symbol: "thermometer.medium")
-                }
-            }
+            Spacer(minLength: 0)
         }
-        .padding(.top, 4)
-        .padding(.bottom, 2)
+        .padding(.vertical, 6)
+        .animation(.snappy, value: s.percent)
     }
 
     private func statusLine(_ s: BatteryMonitor.State) -> String {
-        if s.isCharging {
-            if let m = s.minutesToFull { return "Charging, full in \(BatteryFormat.duration(m))" }
-            return "Charging"
-        }
-        if s.isOnHold { return "Charging on hold to protect the battery" }
-        if s.isPluggedIn { return s.isCharged ? "Fully charged" : "Connected to power" }
-        if let m = s.minutesToEmpty { return "About \(BatteryFormat.duration(m)) left" }
-        return "On battery"
-    }
-}
-
-private struct Detail: View {
-    let title: String
-    let value: String
-    let symbol: String
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.5))
-                .frame(width: 16)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
-                Text(value)
-                    .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
-            }
-        }
+        if s.isCharging { return "Charging" }
+        if s.isOnHold { return "On Hold" }
+        if s.isPluggedIn { return s.isCharged ? "Charged" : "Connected to Power" }
+        return s.isLowPowerMode ? "Low Power Mode" : "On Battery"
     }
 }
 

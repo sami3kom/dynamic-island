@@ -44,8 +44,8 @@ final class BatteryModule: IslandModule {
     static let thresholds = [20, 10, 5]
     static let compactDuration: TimeInterval = 2.6
 
-    var switcherSymbol: String? { "battery.75percent" }
-    var isAvailableInSwitcher: Bool { monitor.state.hasBattery }
+    var pageTitle: String? { "Battery" }
+    var isAvailableAsPage: Bool { monitor.state.hasBattery }
     private var settings: AppSettings { AppSettings.shared }
 
     func start() {

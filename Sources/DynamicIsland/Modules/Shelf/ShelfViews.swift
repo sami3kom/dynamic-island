@@ -113,20 +113,16 @@ private struct ShelfCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Shelf").font(.system(size: 14, weight: .semibold))
-                if !shelf.items.isEmpty {
+            // The header already says "Shelf": just the count and the actions.
+            if !shelf.items.isEmpty {
+                HStack(alignment: .center) {
                     Text(shelf.items.count == 1 ? "1 file" : "\(shelf.items.count) files")
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.white.opacity(0.5))
                         .contentTransition(.numericText())
-                }
-                Spacer()
-                if !shelf.items.isEmpty {
-                    HeaderButton(symbol: "dot.radiowaves.left.and.right", help: "AirDrop all") {
-                        shelf.airDrop(shelf.items.map(\.url))
-                    }
-                    HeaderButton(symbol: "xmark", help: "Clear the shelf") { shelf.clear() }
+                    Spacer()
+                    TextAction(title: "AirDrop All") { shelf.airDrop(shelf.items.map(\.url)) }
+                    TextAction(title: "Clear") { shelf.clear() }
                 }
             }
 
@@ -233,21 +229,20 @@ private struct FileTile: View {
     }
 }
 
-private struct HeaderButton: View {
-    let symbol: String
-    let help: String
+/// Quiet text button (no icon chips).
+private struct TextAction: View {
+    let title: String
     let action: () -> Void
     @State private var hover = false
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(hover ? 0.95 : 0.6))
-                .frame(width: 24, height: 24)
-                .background(Circle().fill(.white.opacity(hover ? 0.14 : 0.07)))
+            Text(title)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.white.opacity(hover ? 0.95 : 0.55))
+                .padding(.leading, 10)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .help(help)
+        .onHover { h in withAnimation(.easeInOut(duration: 0.15)) { hover = h } }
     }
 }

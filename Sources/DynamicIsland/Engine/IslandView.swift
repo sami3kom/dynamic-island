@@ -133,13 +133,14 @@ struct IslandView: View {
         case .expanded:
             let options = controller.switcherModules
             let current = controller.expandedModule
-            let showSwitcher = options.count > 1
+            let fwd = controller.pagesForward
             VStack(spacing: 0) {
-                // Notch style: the switcher lives in the band beside the camera.
+                // Notch style: the header lives in the band beside the camera.
                 ZStack {
                     Color.clear
-                    if showSwitcher, m.style == .notch {
-                        ModuleSwitcher(modules: options, selectedID: current?.id, notchWidth: m.core.width) {
+                    if m.style == .notch {
+                        PageHeader(title: current?.pageTitle, pages: options.map(\.id),
+                                   selectedID: current?.id, notchWidth: m.core.width) {
                             controller.selectModule($0)
                         }
                     }
@@ -147,16 +148,18 @@ struct IslandView: View {
                 .frame(height: m.expandedTopClearance)
 
                 VStack(spacing: 10) {
-                    if showSwitcher, m.style != .notch {
-                        ModuleSwitcher(modules: options, selectedID: current?.id, notchWidth: 0) {
+                    if m.style != .notch {
+                        PageHeader(title: current?.pageTitle, pages: options.map(\.id),
+                                   selectedID: current?.id, notchWidth: 0) {
                             controller.selectModule($0)
                         }
                     }
+                    // Cards slide sideways, in the direction you paged.
                     (current?.expanded() ?? AnyView(PlaceholderExpanded()))
                         .id(current?.id ?? "none")
                         .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 0.97, anchor: .top)).animation(Motion.contentIn),
-                            removal: .opacity.animation(Motion.contentOut)))
+                            insertion: .offset(x: fwd ? 44 : -44).combined(with: .opacity).animation(Motion.page),
+                            removal: .offset(x: fwd ? -44 : 44).combined(with: .opacity).animation(Motion.contentOut)))
                 }
                 .frame(width: m.expandedWidth - m.expandedPadding * 2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -207,36 +210,66 @@ private struct SecondaryBubble: View {
     }
 }
 
-/// Module icons beside the camera: first half on the left, rest on the right,
-/// so the band stays balanced around the notch.
-private struct ModuleSwitcher: View {
-    let modules: [any IslandModule]
+/// Header of the open island, no icons: the card's name on one side of the
+/// camera, page dots on the other. Click a dot, or swipe with two fingers.
+private struct PageHeader: View {
+    let title: String?
+    let pages: [String]
     let selectedID: String?
     let notchWidth: CGFloat
     let onSelect: (String) -> Void
 
     var body: some View {
-        let split = (modules.count + 1) / 2
         HStack(spacing: 0) {
-            HStack(spacing: 3) { ForEach(Array(modules.prefix(split)), id: \.id) { icon($0) } }
-            Spacer(minLength: notchWidth + 8)
-            HStack(spacing: 3) { ForEach(Array(modules.dropFirst(split)), id: \.id) { icon($0) } }
-        }
-        .frame(maxWidth: .infinity)
-    }
+            ZStack(alignment: .leading) {
+                if let title {
+                    Text(title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .lineLimit(1)
+                        .id(title)
+                        .transition(.asymmetric(insertion: .offset(y: 6).combined(with: .opacity),
+                                                removal: .offset(y: -6).combined(with: .opacity)))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(Motion.page, value: title)
 
-    private func icon(_ m: any IslandModule) -> some View {
-        let selected = m.id == selectedID
-        return Button { onSelect(m.id) } label: {
-            Image(systemName: m.switcherSymbol ?? "circle")
-                .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(.white.opacity(selected ? 1 : 0.45))
-                .frame(width: 22, height: 20)
-                .background(Capsule().fill(.white.opacity(selected ? 0.16 : 0)))
-                .contentShape(Rectangle())
+            Color.clear.frame(width: notchWidth + 12, height: 1)
+
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                if pages.count > 1 {
+                    PageDots(pages: pages, selectedID: selectedID, onSelect: onSelect)
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.plain)
-        .animation(.snappy(duration: 0.2), value: selected)
+        .padding(.horizontal, 2)
+    }
+}
+
+/// iOS-style page indicator: the current page is a short bar, others dots.
+private struct PageDots: View {
+    let pages: [String]
+    let selectedID: String?
+    let onSelect: (String) -> Void
+    @State private var hover = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(pages, id: \.self) { id in
+                let on = id == selectedID
+                Capsule()
+                    .fill(.white.opacity(on ? 0.95 : (hover ? 0.45 : 0.28)))
+                    .frame(width: on ? 14 : 5, height: 5)
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onSelect(id) }
+            }
+        }
+        .animation(Motion.page, value: selectedID)
+        .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
     }
 }
 

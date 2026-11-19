@@ -171,6 +171,7 @@ enum Motion {
     static let open = Animation.spring(response: 0.42, dampingFraction: 0.72)
     static let close = Animation.spring(response: 0.36, dampingFraction: 0.92)
     static let resize = Animation.spring(response: 0.35, dampingFraction: 0.85)
+    static let page = Animation.spring(response: 0.42, dampingFraction: 0.86)
     static let contentIn = Animation.easeOut(duration: 0.22).delay(0.08)
     static let contentOut = Animation.easeIn(duration: 0.12)
 

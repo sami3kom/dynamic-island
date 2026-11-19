@@ -38,8 +38,9 @@ final class ShelfModule: IslandModule {
     private static let storeKey = "shelfItems"
 
     var isActive: Bool { settings.shelfEnabled && !items.isEmpty }
-    var switcherSymbol: String? { items.isEmpty ? "tray" : "tray.full.fill" }
-    var isAvailableInSwitcher: Bool { settings.shelfEnabled }
+    var pageTitle: String? { "Shelf" }
+    var isAvailableAsPage: Bool { settings.shelfEnabled }
+    var consumesHorizontalScroll: Bool { items.count > 4 }
 
     func start() {
         let paths = UserDefaults.standard.stringArray(forKey: Self.storeKey) ?? []

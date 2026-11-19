@@ -36,9 +36,33 @@ final class IslandController {
         return activeModule ?? options.first
     }
 
+    /// Direction of the last page change (drives the slide).
+    private(set) var pagesForward = true
+
     func selectModule(_ id: String) {
         guard id != expandedModule?.id else { return }
-        withAnimation(Motion.resize) { selectedModuleID = id }
+        // Not open yet (bubble click, file drag): just open on it.
+        guard state == .expanded else { selectedModuleID = id; return }
+        let pages = switcherModules.map(\.id)
+        if let from = expandedModule.flatMap({ pages.firstIndex(of: $0.id) }), let to = pages.firstIndex(of: id) {
+            pagesForward = to > from
+        } else {
+            pagesForward = true
+        }
+        // Let the outgoing card pick up the direction before it leaves.
+        DispatchQueue.main.async { [weak self] in
+            withAnimation(Motion.page) { self?.selectedModuleID = id }
+        }
+    }
+
+    /// Next / previous card (two-finger swipe in the expanded island).
+    func page(_ step: Int) {
+        let pages = switcherModules
+        guard pages.count > 1, let cur = expandedModule,
+              let i = pages.firstIndex(where: { $0.id == cur.id }) else { return }
+        let j = i + step
+        guard pages.indices.contains(j) else { return }
+        selectModule(pages[j].id)
     }
 
     /// A module opened from its banner that isn't in the switcher (volume).
@@ -390,7 +414,12 @@ final class IslandController {
         lastSwipe = Date()
         let dir: SwipeDirection = swipeAccumulator < 0 ? .left : .right
         swipeAccumulator = 0
-        activeModule?.handleSwipe(dir)
+        // Open card → swipe pages between cards; resting → the module's gesture.
+        if state == .expanded {
+            if expandedModule?.consumesHorizontalScroll != true { page(dir == .left ? 1 : -1) }
+        } else {
+            activeModule?.handleSwipe(dir)
+        }
     }
 
     private func updateMouseInteraction() {

@@ -215,24 +215,6 @@ struct CalendarExpanded: View {
     private func card(now: Date) -> some View {
         let mon = module.monitor
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Today")
-                    .font(.system(size: 14, weight: .semibold))
-                Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.5))
-                Spacer()
-                Button(action: module.openCalendarApp) {
-                    Image(systemName: "calendar")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(.white.opacity(0.08)))
-                }
-                .buttonStyle(.plain)
-                .help("Open Calendar")
-            }
-
             switch mon.access {
             case .denied:
                 AccessPrompt { mon.openPrivacySettings() }
@@ -259,6 +241,10 @@ struct CalendarExpanded: View {
         }
         .padding(.top, 2)
         .padding(.bottom, 2)
+        // The header says "Today"; clicking the agenda opens Calendar.
+        .contentShape(Rectangle())
+        .onTapGesture(perform: module.openCalendarApp)
+        .help("Open Calendar")
     }
 }
 

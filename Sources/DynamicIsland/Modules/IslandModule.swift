@@ -29,10 +29,14 @@ protocol IslandModule: AnyObject {
     /// Tiny view for the bubble beside the island when this is the SECOND
     /// activity (iOS "minimal"). nil = never shown as a bubble.
     func minimalView() -> AnyView?
-    /// Icon in the expanded card's module switcher (nil = not switchable).
-    var switcherSymbol: String? { get }
-    /// Whether its card can be opened from the switcher right now.
-    var isAvailableInSwitcher: Bool { get }
+    /// Name shown in the expanded card's header (nil = not a page you can
+    /// switch to; transient modules are opened from their banner instead).
+    var pageTitle: String? { get }
+    /// Whether its card is one of the pages right now.
+    var isAvailableAsPage: Bool { get }
+    /// The card scrolls sideways itself (e.g. a long shelf), so two-finger
+    /// swipes shouldn't change page.
+    var consumesHorizontalScroll: Bool { get }
     /// Width of EACH compact side slot (they stay symmetric around the notch).
     /// nil → the default derived from the notch height.
     var compactSideWidth: CGFloat? { get }
@@ -53,8 +57,9 @@ extension IslandModule {
     var peekDuration: TimeInterval? { nil }
     func minimalView() -> AnyView? { nil }
     var compactSideWidth: CGFloat? { nil }
-    var switcherSymbol: String? { nil }
-    var isAvailableInSwitcher: Bool { isActive }
+    var pageTitle: String? { nil }
+    var isAvailableAsPage: Bool { isActive }
+    var consumesHorizontalScroll: Bool { false }
 }
 
 /// Banner heights shared by every module, so announcements look like one family.
@@ -72,7 +77,7 @@ final class ModuleRegistry {
 
     /// Modules offered in the expanded card's switcher, in registration order.
     var switcherModules: [any IslandModule] {
-        modules.filter { $0.switcherSymbol != nil && $0.isAvailableInSwitcher }
+        modules.filter { $0.pageTitle != nil && $0.isAvailableAsPage }
     }
 
     func register(_ module: any IslandModule) {
