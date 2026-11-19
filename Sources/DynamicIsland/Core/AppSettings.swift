@@ -56,6 +56,10 @@ final class AppSettings {
     var showAlsoPlaying: Bool {
         didSet { defaults.set(showAlsoPlaying, forKey: Keys.showAlsoPlaying) }
     }
+    /// Starting a new source pauses Spotify / Music if they were playing.
+    var onePlayerAtATime: Bool {
+        didSet { defaults.set(onePlayerAtATime, forKey: Keys.onePlayerAtATime) }
+    }
     /// Show BlackHole, Teams Audio, Background Music… in the output picker.
     var showVirtualDevices: Bool {
         didSet { defaults.set(showVirtualDevices, forKey: Keys.showVirtualDevices) }
@@ -113,6 +117,7 @@ final class AppSettings {
         static let pauseHideDelay = "pauseHideDelay"
         static let showVolume = "showVolume"
         static let showAlsoPlaying = "showAlsoPlaying"
+        static let onePlayerAtATime = "onePlayerAtATime"
         static let showVirtualDevices = "showVirtualDevices"
         static let peekOnRouteChange = "peekOnRouteChange"
         static let replaceSystemHUD = "replaceSystemHUD"
@@ -137,6 +142,7 @@ final class AppSettings {
             Keys.pauseHideDelay: 20.0,
             Keys.showVolume: true,
             Keys.showAlsoPlaying: true,
+            Keys.onePlayerAtATime: true,
             Keys.showVirtualDevices: false,
             Keys.peekOnRouteChange: true,
             Keys.replaceSystemHUD: true,
@@ -158,6 +164,7 @@ final class AppSettings {
         pauseHideDelay = defaults.double(forKey: Keys.pauseHideDelay)
         showVolume = defaults.bool(forKey: Keys.showVolume)
         showAlsoPlaying = defaults.bool(forKey: Keys.showAlsoPlaying)
+        onePlayerAtATime = defaults.bool(forKey: Keys.onePlayerAtATime)
         showVirtualDevices = defaults.bool(forKey: Keys.showVirtualDevices)
         peekOnRouteChange = defaults.bool(forKey: Keys.peekOnRouteChange)
         replaceSystemHUD = defaults.bool(forKey: Keys.replaceSystemHUD)

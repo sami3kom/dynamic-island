@@ -90,6 +90,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(debugShelf(_:)),
                            name: .init("dynamicisland.debug.shelf"), object: nil,
                            suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugSwap),
+                           name: .init("dynamicisland.debug.swapdemo"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
         center.addObserver(self, selector: #selector(debugPage(_:)),
                            name: .init("dynamicisland.debug.page"), object: nil,
                            suspensionBehavior: .deliverImmediately)
@@ -133,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc private func debugVolumeHUD() { systemHUD.debugShow(.volume) }
     @objc private func debugBrightnessHUD() { systemHUD.debugShow(.brightness) }
+    @objc private func debugSwap() { nowPlaying.debugFakePrevious() }
     @objc private func debugPage(_ note: Notification) {
         controller.page(note.object as? String == "prev" ? -1 : 1)
     }

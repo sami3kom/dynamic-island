@@ -145,6 +145,11 @@ struct NowPlayingExpanded: View {
                     .padding(.top, 10)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
+            if let prev = model.swapCandidate {
+                SwapRow(source: prev, action: model.swapToPrevious)
+                    .padding(.top, 10)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
             if settings.showAlsoPlaying, !model.otherSources.isEmpty {
                 AlsoPlayingRow(sources: model.otherSources)
                     .padding(.top, 10)
@@ -152,6 +157,7 @@ struct NowPlayingExpanded: View {
             }
         }
         .animation(.snappy, value: model.otherSources.map(\.id))
+        .animation(.snappy, value: model.swapCandidate?.bundleID)
         // Keep shuffle/repeat/♥ in sync with changes made inside the player app
         // while the card is open (cheap: one AppleScript call every 2s).
         .task {
@@ -227,6 +233,56 @@ struct NowPlayingExpanded: View {
                 .help(model.repeatState == .off ? "Repeat off" : model.repeatState == .all ? "Repeat all" : "Repeat one")
         }
         .padding(.horizontal, 2)
+    }
+}
+
+// MARK: - Swapper: jump back to what was playing before
+
+/// [art] Dans mon désert              ⇄
+///       Spotify
+/// One click pauses the current source and resumes this one.
+private struct SwapRow: View {
+    let source: NowPlayingModule.RecentSource
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Group {
+                    if let art = source.artwork {
+                        Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
+                    } else if let icon = source.appIcon {
+                        Image(nsImage: icon).resizable()
+                    } else {
+                        Color.white.opacity(0.1)
+                    }
+                }
+                .frame(width: 26, height: 26)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .opacity(hover ? 1 : 0.8)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(source.title)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(hover ? 0.9 : 0.7))
+                        .lineLimit(1)
+                    Text(source.appName ?? source.artist ?? "")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.4))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Image(systemName: "arrow.left.arrow.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(hover ? 0.95 : 0.5))
+                    .rotationEffect(.degrees(hover ? 180 : 0))
+            }
+            .padding(.horizontal, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressDimStyle())
+        .onHover { h in withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { hover = h } }
+        .help("Switch back to \(source.appName ?? "the previous player")")
     }
 }
 
@@ -346,11 +402,11 @@ private struct TrackInfoBlock: View {
             }
             if let artist = track.artist {
                 MarqueeText(text: artist, font: .system(size: 12, weight: .medium),
-                            color: .white.opacity(0.62))
+                            color: .white.opacity(0.5))
             }
             if let album = track.album {
                 MarqueeText(text: album, font: .system(size: 11, weight: .regular),
-                            color: .white.opacity(0.38))
+                            color: .white.opacity(0.32))
             }
         }
     }
@@ -358,7 +414,7 @@ private struct TrackInfoBlock: View {
     private var titleText: Text {
         var t = Text(track.title)
             .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(.white.opacity(0.88))
         if let feat = track.featuring {
             t = t + Text("  feat. \(feat)")
                 .font(.system(size: 12, weight: .regular))

@@ -118,6 +118,11 @@ enum PlayerScripting {
         """, bundleID)
     }
 
+    // MARK: Play / pause a specific player (not just the "now playing" one)
+
+    static func play(bundleID: String) { run("tell application id \"\(bundleID)\" to play", bundleID) }
+    static func pause(bundleID: String) { run("tell application id \"\(bundleID)\" to pause", bundleID) }
+
     // MARK: Helpers
 
     private static func run(_ source: String, _ bundleID: String) {

@@ -154,6 +154,8 @@ private struct SettingsView: View {
                 Toggle("Show virtual audio devices", isOn: $settings.showVirtualDevices)
                     .disabled(!settings.showVolume)
                 Toggle("Show other apps playing audio", isOn: $settings.showAlsoPlaying)
+                Toggle("Play one source at a time (pauses Spotify or Music when something else starts)",
+                       isOn: $settings.onePlayerAtATime)
             }
         }
         .formStyle(.grouped)

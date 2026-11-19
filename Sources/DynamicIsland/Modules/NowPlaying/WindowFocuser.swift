@@ -21,7 +21,7 @@ enum WindowFocuser {
     private static let safari = "com.apple.Safari"
     private static let queue = DispatchQueue(label: "dynamicisland.focus")
 
-    static func toggle(bundleID: String, title: String?) {
+    static func toggle(bundleID: String, title: String?, onlyShow: Bool = false) {
         guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first else {
             if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
                 NSWorkspace.shared.openApplication(at: url, configuration: .init())
@@ -29,7 +29,7 @@ enum WindowFocuser {
             return
         }
         // Our panel never takes focus, so "frontmost" is the app the user was in.
-        let isFront = NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
+        let isFront = !onlyShow && NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
         let needle = (title ?? "").trimmingCharacters(in: .whitespaces)
 
         if chromeFamily.contains(bundleID) || bundleID == safari {

@@ -87,13 +87,68 @@ final class NowPlayingModule: IslandModule {
     /// Cheap artwork identity (length + tail) instead of hashing ~100 KB of base64.
     @ObservationIgnored private var lastArtworkSignature: String?
 
+    // MARK: Swapper (previous source)
+
+    /// What was playing before the current source took over, kept so you can
+    /// jump back with one click.
+    struct RecentSource: Equatable {
+        let bundleID: String
+        let appName: String?
+        let appIcon: NSImage?
+        let title: String
+        let artist: String?
+        let artwork: NSImage?
+        static func == (a: Self, b: Self) -> Bool { a.bundleID == b.bundleID && a.title == b.title }
+    }
+    private(set) var previousSource: RecentSource?
+
+    /// Previous source, only while its app is still running.
+    var swapCandidate: RecentSource? {
+        guard let p = previousSource, p.bundleID != bundleID,
+              !NSRunningApplication.runningApplications(withBundleIdentifier: p.bundleID).isEmpty else { return nil }
+        return p
+    }
+
+    /// Pause what plays now and go back to the previous source. Spotify and
+    /// Music resume by themselves; other apps (browsers) can't be told to play
+    /// from outside, so their tab / window is brought forward instead.
+    func swapToPrevious() {
+        guard let prev = swapCandidate else { return }
+        lastUserAction = Date()
+        swapping = Date()
+        if isPlaying {
+            withAnimation(.snappy) { isPlaying = false }
+            playLockUntil = Date().addingTimeInterval(0.9)
+            bridge.send(.pause)
+        }
+        if PlayerScripting.isScriptable(prev.bundleID) {
+            PlayerScripting.play(bundleID: prev.bundleID)
+        } else {
+            WindowFocuser.toggle(bundleID: prev.bundleID, title: prev.title, onlyShow: true)
+        }
+        verifySoon(after: 1.4)
+    }
+    @ObservationIgnored private var swapping = Date.distantPast
+
+    /// Dev hook: pretend another running app was playing before (UI check only).
+    func debugFakePrevious() {
+        let candidates = ["net.imput.helium", "com.google.Chrome", "com.apple.Safari", "com.spotify.client", "com.apple.Music"]
+        guard let b = candidates.first(where: { $0 != bundleID && !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }),
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: b) else { return }
+        withAnimation(.snappy) {
+            previousSource = RecentSource(bundleID: b, appName: FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""),
+                                          appIcon: NSWorkspace.shared.icon(forFile: url.path), title: "MacBook Pro M6 Unboxing & Review",
+                                          artist: "Brandon Butch", artwork: nil)
+        }
+    }
+
     /// Every app currently outputting sound (not just the "now playing" one).
     let audio = AudioActivityMonitor()
 
     /// Apps making sound other than the one shown — macOS's Now Playing only
     /// tracks one app at a time (the last one that started playback).
     var otherSources: [AudioActivityMonitor.Source] {
-        audio.sources.filter { $0.bundleID != bundleID }
+        audio.sources.filter { $0.bundleID != bundleID && $0.bundleID != swapCandidate?.bundleID }
     }
 
     func start() {
@@ -248,6 +303,12 @@ final class NowPlayingModule: IslandModule {
     private func apply(_ info: [String: Any]) {
         let wasActive = isActive
         let oldTitle = title
+        // Snapshot of the current source, in case another app takes over now.
+        let before: RecentSource? = bundleID.flatMap { b in
+            title.map { RecentSource(bundleID: b, appName: appName, appIcon: appIcon, title: $0,
+                                     artist: artist, artwork: artwork) }
+        }
+        let beforePlaying = isPlaying
         // Where the previous track was, to tell "ended on its own" from "skipped".
         let prevRemaining = duration > 0 ? duration - elapsed(at: Date()) : .infinity
 
@@ -323,6 +384,18 @@ final class NowPlayingModule: IslandModule {
         updatePauseTimer()
 
         if wasActive != isActive { onActiveChange?() }
+
+        // Another app took over: remember the one it replaced (swapper), and
+        // keep one source at a time if asked (only Spotify / Music can be paused
+        // from outside).
+        if let before, let bid, before.bundleID != bid {
+            withAnimation(.snappy) { previousSource = before }
+            if AppSettings.shared.onePlayerAtATime, reportedPlaying, beforePlaying,
+               Date().timeIntervalSince(swapping) > 3,
+               PlayerScripting.isScriptable(before.bundleID) {
+                PlayerScripting.pause(bundleID: before.bundleID)
+            }
+        }
 
         let trackChanged = oldTitle != nil && title != nil && oldTitle != title
         let sourceChanged = oldBundleID != nil && bid != nil && oldBundleID != bid
