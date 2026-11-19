@@ -24,16 +24,44 @@ final class SettingsWindowController {
 private struct SettingsView: View {
     let controller: IslandController
     @Bindable private var settings = AppSettings.shared
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
 
     var body: some View {
         Form {
-            Section("Appearance") {
+            Section {
+                if LaunchAtLogin.isAvailable {
+                    Toggle("Launch at login", isOn: Binding(
+                        get: { launchAtLogin },
+                        set: { launchAtLogin = LaunchAtLogin.set($0) }
+                    ))
+                }
+                Picker("Show on", selection: $settings.display) {
+                    ForEach(IslandDisplayChoice.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
                 Picker("Style", selection: Binding(
                     get: { controller.stylePreference },
                     set: { controller.stylePreference = $0 }
                 )) {
                     ForEach(IslandStylePreference.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+            } header: {
+                Text("General")
+            } footer: {
+                if !LaunchAtLogin.isAvailable {
+                    Text("Launch at login is available in the installed app (scripts/build-app.sh).")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section {
+                Toggle("Hide the island in full-screen apps", isOn: $settings.hideInFullScreen)
+                Toggle("Still show volume and brightness", isOn: $settings.hudInFullScreen)
+                    .disabled(!settings.hideInFullScreen)
+            } header: {
+                Text("Full Screen")
+            } footer: {
+                Text("Videos, games and full-screen spaces get the whole screen. The island comes back as soon as you leave full screen.")
+                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -130,6 +158,7 @@ private struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
+        // Scrolls inside a window that always fits the screen.
+        .frame(height: min(640, (NSScreen.main?.visibleFrame.height ?? 700) - 60))
     }
 }

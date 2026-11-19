@@ -212,7 +212,7 @@ final class SystemHUDModule: IslandModule {
     func debugShow(_ k: Kind) {
         let was = settings.replaceSystemHUD
         guard was else { return }
-        show(k)
+        show(k, force: true)   // works without Accessibility, for testing
     }
 
     // MARK: Views

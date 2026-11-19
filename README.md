@@ -1,6 +1,6 @@
 # dynamic-island
 
-iPhone-style Dynamic Island for the Mac notch — **skeleton (step 1: engine only)**.
+iPhone-style Dynamic Island for the Mac notch: Now Playing, volume and brightness, battery, calendar, file shelf.
 
 Two styles:
 | Style | Looks like | Used on |
@@ -11,13 +11,23 @@ Two styles:
 
 States (same as iPhone): `collapsed` → `compact` (content left/right of the notch) → `expanded` (hover/click).
 
-## Run
+## Install (the real app)
+```sh
+scripts/build-app.sh --install     # → ~/Applications/Dynamic Island.app, then launches it
+```
+- Menu bar capsule → **Settings…**: Launch at login, which display, full-screen behaviour, every module.
+- First launch asks for **Calendar** and **Accessibility** (to replace the volume / brightness bar).
+- Signed ad-hoc: after a rebuild macOS may ask for Accessibility again. Use a stable
+  identity to avoid that: `SIGN_IDENTITY="My Cert" scripts/build-app.sh --install`.
+- Only one copy runs at a time (a second launch exits).
+
+## Develop
 ```sh
 swift build && .build/debug/DynamicIsland
-# or: open Package.swift   (Xcode)
+swift scripts/island.swift expand|collapse|peek|volumehud|settings|shelf open …
 ```
-A capsule icon appears in the menu bar: switch style, toggle the demo activity
-(compact state), force expand, quit. Hover the notch to expand.
+Debug builds have a Developer menu and the test hooks; in the installed app enable them with
+`defaults write local.dynamicisland debugHooks -bool YES`.
 
 ## Layout
 ```
@@ -43,4 +53,4 @@ references/  cloned upstream repos — study only, git-ignored
 ## Next steps
 1. **Tune feel**: record an iPhone island, compare frame-by-frame, adjust `IslandMetrics` / `Motion`.
 2. **Wiring (step 2)**: real modules — Now Playing (MediaRemote), battery (IOKit), HUD, calendar.
-3. Polish: hide in full-screen apps, multi-display, gooey Metal morph, launch at login.
+3. Polish: gooey Metal morph, AirPods battery, keyboard backlight.

@@ -24,8 +24,34 @@ extension NSScreen {
         return h > 0 ? h : 24
     }
 
-    /// Prefer the built-in notched display; otherwise the main screen.
+    /// Display the island lives on, per the "Show on" setting.
+    @MainActor
     static var islandScreen: NSScreen? {
-        screens.first(where: \.hasNotch) ?? main ?? screens.first
+        switch AppSettings.shared.display {
+        case .notch:
+            return screens.first(where: \.hasNotch) ?? screens.first
+        case .primary:
+            return screens.first            // the one with the menu bar
+        case .pointer:
+            let p = NSEvent.mouseLocation
+            return screens.first { NSMouseInRect(p, $0.frame, false) } ?? screens.first
+        }
+    }
+
+    /// Stable identity (NSScreen objects are recreated on display changes).
+    var displayID: CGDirectDisplayID {
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID) ?? 0
+    }
+}
+
+/// Which display shows the island.
+enum IslandDisplayChoice: String, CaseIterable {
+    case notch, primary, pointer
+    var title: String {
+        switch self {
+        case .notch: "Built-in display (with the notch)"
+        case .primary: "Main display (with the menu bar)"
+        case .pointer: "Display with the pointer"
+        }
     }
 }

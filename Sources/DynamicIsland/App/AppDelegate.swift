@@ -1,7 +1,8 @@
 import AppKit
 
-/// Menu-bar-only app (no Dock icon). The status item is a debug panel for the
-/// skeleton: switch styles and force states without hovering.
+/// Menu-bar-only app (no Dock icon). The status item holds Settings, Launch at
+/// Login, About and Quit; developer tools appear in debug builds (or with
+/// `defaults write local.dynamicisland debugHooks -bool YES`).
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let controller = IslandController()
@@ -36,8 +37,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shelf.start()
         controller.fileDropModuleID = shelf.id
         controller.onFileDragChange = { [weak self] on in self?.shelf.setDropMode(on) }
+        // Full-screen apps: the island steps aside, except for volume /
+        // brightness (we own those keys, so we must show them).
+        controller.showsInFullScreen = { [weak self] m in
+            m.id == self?.systemHUD.id && AppSettings.shared.hudInFullScreen
+        }
+        controller.applyVisibility()
         buildStatusItem()
-        installDebugHooks()
+        if Self.developerMode { installDebugHooks() }
+    }
+
+    static var developerMode: Bool {
+        #if DEBUG
+        return true
+        #else
+        return UserDefaults.standard.bool(forKey: "debugHooks")
+        #endif
     }
 
     /// Dev hook: `swift scripts/island.swift expand|collapse` drives the island
@@ -75,6 +90,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(debugShelf(_:)),
                            name: .init("dynamicisland.debug.shelf"), object: nil,
                            suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(openSettings),
+                           name: .init("dynamicisland.debug.settings"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugLogin(_:)),
+                           name: .init("dynamicisland.debug.login"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
         center.addObserver(self, selector: #selector(debugCollapse),
                            name: .init("dynamicisland.debug.collapse"), object: nil,
                            suspensionBehavior: .deliverImmediately)
@@ -109,6 +130,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc private func debugVolumeHUD() { systemHUD.debugShow(.volume) }
     @objc private func debugBrightnessHUD() { systemHUD.debugShow(.brightness) }
+    @objc private func debugLogin(_ note: Notification) {
+        switch note.object as? String {
+        case "on": LaunchAtLogin.set(true)
+        case "off": LaunchAtLogin.set(false)
+        default: break
+        }
+        NSLog("[LaunchAtLogin] available=\(LaunchAtLogin.isAvailable) enabled=\(LaunchAtLogin.isEnabled)")
+    }
     @objc private func debugCollapse() { controller.setState(.compact) }
 
     /// `kill` / Ctrl-C / logout → a normal quit, so cleanup always runs
@@ -140,6 +169,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func rebuildMenu() {
         let menu = NSMenu()
 
+        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+        if LaunchAtLogin.isAvailable {
+            let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+            login.target = self
+            login.state = LaunchAtLogin.isEnabled ? .on : .off
+            menu.addItem(login)
+        }
+        menu.addItem(.separator())
+        if Self.developerMode {
+            let dev = NSMenuItem(title: "Developer", action: nil, keyEquivalent: "")
+            dev.submenu = developerMenu()
+            menu.addItem(dev)
+            menu.addItem(.separator())
+        }
+        let about = NSMenuItem(title: "About Dynamic Island", action: #selector(showAbout), keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)
+        menu.addItem(NSMenuItem(title: "Quit Dynamic Island", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+
+        menu.delegate = self   // refresh checkmarks (style may change in Settings)
+        statusItem?.menu = menu
+    }
+
+    private func developerMenu() -> NSMenu {
+        let menu = NSMenu()
         let styleHeader = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
         styleHeader.isEnabled = false
         menu.addItem(styleHeader)
@@ -160,15 +216,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let expand = NSMenuItem(title: "Toggle expanded", action: #selector(toggleExpanded), keyEquivalent: "e")
         expand.target = self
         menu.addItem(expand)
+        menu.delegate = self
+        return menu
+    }
 
-        menu.addItem(.separator())
-        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
-        settingsItem.target = self
-        menu.addItem(settingsItem)
-        menu.addItem(NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    @objc private func toggleLaunchAtLogin() {
+        LaunchAtLogin.set(!LaunchAtLogin.isEnabled)
+        rebuildMenu()
+    }
 
-        menu.delegate = self   // refresh checkmarks (style may change in Settings)
-        statusItem?.menu = menu
+    @objc private func showAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        let credits = NSAttributedString(
+            string: "Now Playing uses mediaremote-adapter (BSD-3). Notch geometry adapted from DynamicNotchKit (MIT).",
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }
 
     @objc private func openSettings() {
@@ -196,6 +258,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         for item in menu.items {
+            if item.action == #selector(AppDelegate.toggleLaunchAtLogin) {
+                item.state = LaunchAtLogin.isEnabled ? .on : .off
+            }
             guard let raw = item.representedObject as? String,
                   let pref = IslandStylePreference(rawValue: raw) else { continue }
             item.state = controller.stylePreference == pref ? .on : .off

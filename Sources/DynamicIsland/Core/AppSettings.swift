@@ -16,6 +16,20 @@ final class AppSettings {
         didSet { defaults.set(style.rawValue, forKey: Keys.style) }
     }
 
+    /// Which display shows the island.
+    var display: IslandDisplayChoice {
+        didSet { defaults.set(display.rawValue, forKey: Keys.display); Self.onDisplayChange?() }
+    }
+    /// Step aside while an app is in full screen.
+    var hideInFullScreen: Bool {
+        didSet { defaults.set(hideInFullScreen, forKey: Keys.hideInFullScreen); Self.onDisplayChange?() }
+    }
+    /// ...but still show volume / brightness (their keys are ours).
+    var hudInFullScreen: Bool {
+        didSet { defaults.set(hudInFullScreen, forKey: Keys.hudInFullScreen) }
+    }
+    @ObservationIgnored static var onDisplayChange: (() -> Void)?
+
     // Peek
     /// Peek when the next track starts on its own / another app takes over.
     var peekOnTrackChange: Bool {
@@ -90,6 +104,9 @@ final class AppSettings {
 
     private enum Keys {
         static let style = "style"
+        static let display = "display"
+        static let hideInFullScreen = "hideInFullScreen"
+        static let hudInFullScreen = "hudInFullScreen"
         static let peekOnTrackChange = "peekOnTrackChange"
         static let peekOnMediaKey = "peekOnMediaKey"
         static let peekDuration = "peekDuration"
@@ -111,6 +128,9 @@ final class AppSettings {
     private init() {
         defaults.register(defaults: [
             Keys.style: IslandStylePreference.auto.rawValue,
+            Keys.display: IslandDisplayChoice.notch.rawValue,
+            Keys.hideInFullScreen: true,
+            Keys.hudInFullScreen: true,
             Keys.peekOnTrackChange: true,
             Keys.peekOnMediaKey: true,
             Keys.peekDuration: 3.2,
@@ -129,6 +149,9 @@ final class AppSettings {
             Keys.batteryLowAlerts: true,
         ])
         style = IslandStylePreference(rawValue: defaults.string(forKey: Keys.style) ?? "") ?? .auto
+        display = IslandDisplayChoice(rawValue: defaults.string(forKey: Keys.display) ?? "") ?? .notch
+        hideInFullScreen = defaults.bool(forKey: Keys.hideInFullScreen)
+        hudInFullScreen = defaults.bool(forKey: Keys.hudInFullScreen)
         peekOnTrackChange = defaults.bool(forKey: Keys.peekOnTrackChange)
         peekOnMediaKey = defaults.bool(forKey: Keys.peekOnMediaKey)
         peekDuration = defaults.double(forKey: Keys.peekDuration)

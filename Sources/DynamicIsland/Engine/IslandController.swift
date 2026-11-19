@@ -62,6 +62,15 @@ final class IslandController {
     @ObservationIgnored private var swipeAccumulator: CGFloat = 0
     @ObservationIgnored private var lastSwipe = Date.distantPast
 
+    // MARK: Full screen
+
+    @ObservationIgnored private let fullScreen = FullScreenMonitor()
+    /// Modules still allowed to appear while an app is in full screen
+    /// (the volume / brightness HUD), decided by the app.
+    @ObservationIgnored var showsInFullScreen: ((any IslandModule) -> Bool)?
+    /// The island is stepping aside for a full-screen app.
+    private(set) var isHiddenForFullScreen = false
+
     init() {
         let screen = NSScreen.islandScreen ?? NSScreen.screens[0]
         self.screen = screen
@@ -73,6 +82,13 @@ final class IslandController {
     func start() {
         rebuild()
         installMonitors()
+        fullScreen.onChange = { [weak self] _ in self?.applyVisibility() }
+        fullScreen.screen = screen
+        fullScreen.start()
+        AppSettings.onDisplayChange = { [weak self] in
+            self?.rebuild()
+            self?.applyVisibility()
+        }
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil, queue: .main
@@ -84,6 +100,7 @@ final class IslandController {
     private func rebuild() {
         guard let screen = NSScreen.islandScreen else { return }
         self.screen = screen
+        if fullScreen.screen?.displayID != screen.displayID { fullScreen.screen = screen }
         metrics = IslandMetrics(screen: screen, preference: stylePreference)
 
         let size = metrics.panelSize
@@ -102,6 +119,32 @@ final class IslandController {
         panel?.contentView?.frame = NSRect(origin: .zero, size: size)
         panel?.orderFrontRegardless()
         fitPanel(immediately: true)
+        updateMouseInteraction()
+    }
+
+    /// Shows or hides the whole island for full-screen apps. While hidden,
+    /// only modules allowed by `showsInFullScreen` (volume / brightness)
+    /// fade in, and nothing reacts to the mouse.
+    func applyVisibility() {
+        guard let panel else { return }
+        let suppressed = AppSettings.shared.hideInFullScreen && fullScreen.isFullScreen
+        let exempt = activeModule.map { showsInFullScreen?($0) ?? false } ?? false
+        let hidden = suppressed && !exempt
+        if hidden != isHiddenForFullScreen {
+            isHiddenForFullScreen = hidden
+            if hidden {
+                hoverTask?.cancel()
+                isHovering = false
+                if state > restingState { setState(restingState) }
+            }
+        }
+        let alpha: CGFloat = hidden ? 0 : 1
+        if panel.alphaValue != alpha {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = hidden ? 0.18 : 0.12
+                panel.animator().alphaValue = alpha
+            }
+        }
         updateMouseInteraction()
     }
 
@@ -168,6 +211,7 @@ final class IslandController {
         withAnimation(Motion.open) { activeModule = module }
         if state != .expanded { setState(restingState) }
         fitPanel()   // compact width depends on the module
+        applyVisibility()
     }
 
     func updateExpandedContentHeight(_ h: CGFloat) {
@@ -212,7 +256,7 @@ final class IslandController {
                 guard pb.changeCount != dragChangeCount, pb.types?.contains(.fileURL) == true else { return }
                 isFileDragActive = true
             }
-            guard let screen, let id = fileDropModuleID else { return }
+            guard let screen, let id = fileDropModuleID, !isHiddenForFullScreen else { return }
             // Generous zone around the notch so the island opens before you hit it.
             let zone = CGRect(x: screen.frame.midX - 260, y: screen.frame.maxY - 120, width: 520, height: 120)
             let over = zone.contains(NSEvent.mouseLocation) ||
@@ -303,6 +347,18 @@ final class IslandController {
 
     private func updateMouseInteraction() {
         guard let screen, let panel else { return }
+        // "Display with the pointer": follow the mouse while the island rests.
+        if AppSettings.shared.display == .pointer, state < .peek, !isFileDragOverIsland,
+           !NSMouseInRect(NSEvent.mouseLocation, screen.frame, false),
+           let target = NSScreen.islandScreen, target.displayID != screen.displayID {
+            rebuild()
+            return
+        }
+        if isHiddenForFullScreen {
+            panel.ignoresMouseEvents = true
+            isHovering = false
+            return
+        }
         if isFileDragOverIsland { panel.ignoresMouseEvents = false; return }   // keep accepting the drop
         var hot = metrics.screenRect(for: geometry, on: screen)
         // Collapsed notch: also react on the menu-bar strip right beside it.
