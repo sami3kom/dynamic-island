@@ -19,6 +19,9 @@ protocol IslandModule: AnyObject {
     func expanded() -> AnyView
     /// Medium banner for system-initiated announcements. nil → no peek for this module.
     func peekView() -> AnyView?
+    /// Width of EACH compact side slot (they stay symmetric around the notch).
+    /// nil → the default derived from the notch height.
+    var compactSideWidth: CGFloat? { get }
 
     /// Two-finger horizontal swipe on the island.
     func handleSwipe(_ direction: SwipeDirection)
@@ -31,6 +34,7 @@ extension IslandModule {
     func handleSwipe(_ direction: SwipeDirection) {}
     func handleVerticalScroll(_ delta: CGFloat) {}
     func peekView() -> AnyView? { nil }
+    var compactSideWidth: CGFloat? { nil }
 }
 
 /// Holds all modules and tells the controller which one should be shown.

@@ -15,7 +15,7 @@ final class NowPlayingModule: IslandModule {
     enum PeekReason: Equatable {
         case newTrack, paused, resumed, next, previous
         /// Headphones / speaker connected (not chosen in our own picker).
-        case route(AudioOutputManager.Device)
+        case route(AudioOutputManager.Device)   // kept for the shared peek view; posted by System HUD
     }
 
     // MARK: Data (normalized "media" category)
@@ -66,9 +66,7 @@ final class NowPlayingModule: IslandModule {
     private(set) var peekReason: PeekReason = .newTrack
 
     /// System audio output (device picker + volume).
-    let output = AudioOutputManager()
-    @ObservationIgnored private let mediaKeys = MediaKeyMonitor()
-    @ObservationIgnored private var lastMediaKey: (key: MediaKeyMonitor.Key, at: Date)?
+    let output = AudioOutputManager.shared
     @ObservationIgnored private var favoriteLockUntil = Date.distantPast
 
     @ObservationIgnored var onActiveChange: (() -> Void)?
@@ -101,19 +99,13 @@ final class NowPlayingModule: IslandModule {
         bridge.start()
         audio.start()
         output.start()
-        output.onRouteChange = { [weak self] device, byUser in
-            guard let self, !byUser, AppSettings.shared.peekOnRouteChange,
-                  device.kind.isAnnounceable, self.isActive else { return }
-            self.peek(.route(device))
-        }
-        mediaKeys.onKey = { [weak self] key in self?.lastMediaKey = (key, Date()) }
-        mediaKeys.start()
+        // Media keys: SystemKeyMonitor.shared (shared with the System HUD).
+        SystemKeyMonitor.shared.subscribe { _ in }
     }
 
     func stop() {
         bridge.stop()
         audio.stop()
-        mediaKeys.stop()
     }
 
     // MARK: Favorite (♥)
@@ -339,7 +331,7 @@ final class NowPlayingModule: IslandModule {
 
         let settings = AppSettings.shared
         let endedNaturally = trackChanged && prevRemaining < 4
-        let recentKey = lastMediaKey.flatMap { Date().timeIntervalSince($0.at) < 2.5 ? $0.key : nil }
+        let recentKey = SystemKeyMonitor.shared.pressed([.media], within: 2.5)
 
         // 1. System changes: next track started on its own, another app took over.
         if (endedNaturally || sourceChanged), isActive, recentKey == nil, !userCausedRecentChange {
@@ -353,22 +345,16 @@ final class NowPlayingModule: IslandModule {
         guard settings.peekOnMediaKey, isActive, !actedInIsland else { return }
         if let key = recentKey, externalPlayToggle || trackChanged {
             // Precise: we saw the key press (works even while the player is frontmost).
-            lastMediaKey = nil
             switch key {
-            case .playPause: peek(reportedPlaying ? .resumed : .paused)
             case .next: peek(.next)
             case .previous: peek(.previous)
+            default: peek(reportedPlaying ? .resumed : .paused)
             }
         } else if !userCausedRecentChange, externalPlayToggle {
             peek(reportedPlaying ? .resumed : .paused)
         } else if !userCausedRecentChange, trackChanged, !endedNaturally {
             peek(.next)
         }
-    }
-
-    /// Dev hook: preview the "Connected" banner with a fake AirPods Pro.
-    func debugRoutePeek() {
-        peek(.route(AudioOutputManager.Device(id: 0, name: "AirPods Pro", kind: .airpodsPro)))
     }
 
     private func peek(_ reason: PeekReason) {

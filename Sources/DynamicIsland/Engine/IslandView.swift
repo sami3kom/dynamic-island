@@ -72,11 +72,11 @@ struct IslandView: View {
         case .compact:
             HStack(spacing: 0) {
                 (module?.compactLeading() ?? AnyView(EmptyView()))
-                    .frame(width: m.compactSide, height: m.core.height)
+                    .frame(width: controller.compactSide, height: m.core.height)
                     .transition(.islandCompact(from: .trailing))
                 Color.clear.frame(width: m.compactCenterGap)
                 (module?.compactTrailing() ?? AnyView(EmptyView()))
-                    .frame(width: m.compactSide, height: m.core.height)
+                    .frame(width: controller.compactSide, height: m.core.height)
                     .transition(.islandCompact(from: .leading))
             }
             .padding(.horizontal, g.shoulder)

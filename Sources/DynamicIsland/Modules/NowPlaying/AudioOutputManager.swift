@@ -80,6 +80,12 @@ final class AudioOutputManager {
 
     var current: Device? { allDevices.first { $0.id == currentID } }
 
+    /// One instance for the whole app (Now Playing + System HUD share it).
+    static let shared = AudioOutputManager()
+
+    /// Volume / mute changed from OUTSIDE the island (keys, Control Center…).
+    @ObservationIgnored var onExternalVolumeChange: ((_ volume: Float, _ muted: Bool) -> Void)?
+
     /// Called when the default output changes (e.g. AirPods connected).
     /// `byUser` is true when the change came from our own picker.
     @ObservationIgnored var onRouteChange: ((Device, _ byUser: Bool) -> Void)?
@@ -129,6 +135,8 @@ final class AudioOutputManager {
     }
 
     func toggleMute() { setMuted(!isMuted) }
+
+    func setMute(_ muted: Bool) { setMuted(muted) }
 
     private func setMuted(_ muted: Bool) {
         var m: UInt32 = muted ? 1 : 0
@@ -188,7 +196,9 @@ final class AudioOutputManager {
         } else {
             canSetVolume = false
         }
-        if Date() > localSetUntil {
+        let before = (volume, isMuted)
+        let isLocal = Date() < localSetUntil
+        if !isLocal {
             var v = Float32(0)
             if Self.read(currentID, kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyScopeOutput, &v) {
                 volume = v
@@ -196,6 +206,9 @@ final class AudioOutputManager {
         }
         var m = UInt32(0)
         isMuted = Self.read(currentID, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput, &m) && m == 1
+        if started, !isLocal, abs(before.0 - volume) > 0.001 || before.1 != isMuted {
+            onExternalVolumeChange?(volume, isMuted)
+        }
     }
 
     // MARK: Classification

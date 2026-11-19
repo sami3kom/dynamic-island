@@ -57,6 +57,35 @@ private struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section {
+                Toggle("Show volume and brightness in the island", isOn: $settings.replaceSystemHUD)
+                if settings.replaceSystemHUD {
+                    // Re-checked every 2s so it flips to ✓ right after granting.
+                    TimelineView(.periodic(from: .now, by: 2)) { _ in
+                        if SystemKeyInterceptor.hasPermission {
+                            Label("Accessibility access granted. macOS's own volume bar is hidden while the island runs.",
+                                  systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                                .font(.callout)
+                        } else {
+                            HStack {
+                                Label("Needs Accessibility access to hide macOS's volume and brightness bar.",
+                                      systemImage: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(.orange)
+                                    .font(.callout)
+                                Spacer()
+                                Button("Grant Access…") { SystemKeyInterceptor.requestPermission() }
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text("System HUD")
+            } footer: {
+                Text("The island takes over the volume and brightness keys while it runs. If it quits, macOS's own bar comes back automatically. Hover the island while it shows to get both sliders.")
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Now Playing") {
                 Picker("Hide when paused after", selection: $settings.pauseHideDelay) {
                     Text("10 seconds").tag(10.0)

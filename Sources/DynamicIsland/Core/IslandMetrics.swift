@@ -23,6 +23,9 @@ struct IslandMetrics {
     let core: CGSize
     /// True when `core` is the real hardware notch.
     let isHardwareNotch: Bool
+    /// Height of the screen's camera housing (0 on notch-less screens),
+    /// whatever style is chosen.
+    let screenNotchHeight: CGFloat
 
     init(screen: NSScreen, preference: IslandStylePreference) {
         let resolved: ResolvedIslandStyle
@@ -33,6 +36,7 @@ struct IslandMetrics {
         }
         style = resolved
         menuBarHeight = screen.menuBarHeight
+        screenNotchHeight = screen.notchSize?.height ?? 0
 
         switch resolved {
         case .notch:
@@ -69,7 +73,10 @@ struct IslandMetrics {
     var peekContentHeight: CGFloat { (core.height * 1.5).rounded() }   // 42pt
 
     /// Space reserved at the top of expanded content (camera housing / pill padding).
-    var expandedTopClearance: CGFloat { style == .notch ? core.height : 10 }
+    var expandedTopClearance: CGFloat {
+        // Island style on a notched Mac: content must still clear the camera.
+        style == .notch ? core.height : max(10, screenNotchHeight - topInset + 2)
+    }
 
     /// Padding around expanded content (also the corner-radius base:
     /// outer radius = inner radius + padding).
@@ -84,7 +91,9 @@ struct IslandMetrics {
 
     // MARK: Geometry per state
 
-    func geometry(for state: IslandState, expandedContentHeight: CGFloat) -> IslandGeometry {
+    func geometry(for state: IslandState, expandedContentHeight: CGFloat,
+                  compactSide sideOverride: CGFloat? = nil) -> IslandGeometry {
+        let compactSide = sideOverride ?? self.compactSide
         switch style {
         case .notch:
             switch state {

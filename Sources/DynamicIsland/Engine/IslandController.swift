@@ -17,8 +17,12 @@ final class IslandController {
     private(set) var expandedContentHeight: CGFloat = 96
 
     var geometry: IslandGeometry {
-        metrics.geometry(for: state, expandedContentHeight: expandedContentHeight)
+        metrics.geometry(for: state, expandedContentHeight: expandedContentHeight,
+                         compactSide: compactSide)
     }
+
+    /// Compact slot width for the active module (symmetric around the notch).
+    var compactSide: CGFloat { activeModule?.compactSideWidth ?? metrics.compactSide }
 
     var stylePreference: IslandStylePreference = AppSettings.shared.style {
         didSet { AppSettings.shared.style = stylePreference; rebuild() }

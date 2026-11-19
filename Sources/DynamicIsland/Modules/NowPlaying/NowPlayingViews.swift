@@ -108,7 +108,7 @@ struct NowPlayingPeek: View {
 }
 
 /// "Connected · AirPods Pro" — like the iPhone's headphone banner.
-private struct RoutePeek: View {
+struct RoutePeek: View {
     let device: AudioOutputManager.Device
     let accent: Color
     @State private var appeared = false

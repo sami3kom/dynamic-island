@@ -8,14 +8,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var registry = ModuleRegistry(controller: controller)
     private let demo = DemoModule()
     private let nowPlaying = NowPlayingModule()
+    private let systemHUD = SystemHUDModule()
     private var statusItem: NSStatusItem?
+    private var signalSources: [DispatchSourceSignal] = []
     private let settingsWindow = SettingsWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        SystemOSD.recoverFromPreviousRun()   // undo a pause left by a crash, before anything else
+        installQuitSignals()
         controller.start()
         registry.register(demo)
         registry.register(nowPlaying)
+        registry.register(systemHUD)
         nowPlaying.start()
+        systemHUD.controller = controller
+        systemHUD.start()
         buildStatusItem()
         installDebugHooks()
     }
@@ -35,6 +42,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(debugRoutePeek),
                            name: .init("dynamicisland.debug.routepeek"), object: nil,
                            suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugVolumeHUD),
+                           name: .init("dynamicisland.debug.volumehud"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugBrightnessHUD),
+                           name: .init("dynamicisland.debug.brightnesshud"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
         center.addObserver(self, selector: #selector(debugCollapse),
                            name: .init("dynamicisland.debug.collapse"), object: nil,
                            suspensionBehavior: .deliverImmediately)
@@ -42,11 +55,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func debugExpand() { controller.setState(.expanded) }
     @objc private func debugPeek() { controller.peek() }
-    @objc private func debugRoutePeek() { nowPlaying.debugRoutePeek() }
+    @objc private func debugRoutePeek() { systemHUD.debugRoutePeek() }
+    @objc private func debugVolumeHUD() { systemHUD.debugShow(.volume) }
+    @objc private func debugBrightnessHUD() { systemHUD.debugShow(.brightness) }
     @objc private func debugCollapse() { controller.setState(.compact) }
+
+    /// `kill` / Ctrl-C / logout → a normal quit, so cleanup always runs
+    /// (stop the media adapter, give macOS its volume box back).
+    private func installQuitSignals() {
+        for sig in [SIGTERM, SIGINT, SIGHUP] {
+            signal(sig, SIG_IGN)
+            let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+            src.setEventHandler { NSApp.terminate(nil) }
+            src.resume()
+            signalSources.append(src)
+        }
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         nowPlaying.stop() // don't leave the Perl adapter running
+        SystemOSD.restore() // give macOS its volume/brightness box back
     }
 
     // MARK: Debug menu

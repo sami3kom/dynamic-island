@@ -6,6 +6,8 @@ import Observation
 @Observable
 final class AppSettings {
     static let shared = AppSettings()
+    /// Set by the System HUD module (it owns the key interceptor).
+    @ObservationIgnored static var onReplaceSystemHUDChange: ((Bool) -> Void)?
 
     @ObservationIgnored private let defaults = UserDefaults.standard
 
@@ -44,6 +46,13 @@ final class AppSettings {
     var showVirtualDevices: Bool {
         didSet { defaults.set(showVirtualDevices, forKey: Keys.showVirtualDevices) }
     }
+    /// Show volume / brightness in the island and hide macOS's own box.
+    var replaceSystemHUD: Bool {
+        didSet {
+            defaults.set(replaceSystemHUD, forKey: Keys.replaceSystemHUD)
+            Self.onReplaceSystemHUDChange?(replaceSystemHUD)
+        }
+    }
     /// Peek when headphones / speakers connect (AirPods, Bluetooth, AirPlay).
     var peekOnRouteChange: Bool {
         didSet { defaults.set(peekOnRouteChange, forKey: Keys.peekOnRouteChange) }
@@ -59,6 +68,7 @@ final class AppSettings {
         static let showAlsoPlaying = "showAlsoPlaying"
         static let showVirtualDevices = "showVirtualDevices"
         static let peekOnRouteChange = "peekOnRouteChange"
+        static let replaceSystemHUD = "replaceSystemHUD"
     }
 
     private init() {
@@ -72,6 +82,7 @@ final class AppSettings {
             Keys.showAlsoPlaying: true,
             Keys.showVirtualDevices: false,
             Keys.peekOnRouteChange: true,
+            Keys.replaceSystemHUD: true,
         ])
         style = IslandStylePreference(rawValue: defaults.string(forKey: Keys.style) ?? "") ?? .auto
         peekOnTrackChange = defaults.bool(forKey: Keys.peekOnTrackChange)
@@ -82,5 +93,6 @@ final class AppSettings {
         showAlsoPlaying = defaults.bool(forKey: Keys.showAlsoPlaying)
         showVirtualDevices = defaults.bool(forKey: Keys.showVirtualDevices)
         peekOnRouteChange = defaults.bool(forKey: Keys.peekOnRouteChange)
+        replaceSystemHUD = defaults.bool(forKey: Keys.replaceSystemHUD)
     }
 }
