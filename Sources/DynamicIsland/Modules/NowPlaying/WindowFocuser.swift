@@ -10,9 +10,13 @@ import ApplicationServices
 /// - Other apps (Spotify, Music…): Accessibility finds the matching window if
 ///   granted; otherwise falls back to activate / hide the whole app.
 enum WindowFocuser {
+    /// Chromium-based browsers sharing Chrome's AppleScript dictionary.
     private static let chromeFamily: Set<String> = [
-        "com.google.Chrome", "com.google.Chrome.beta", "com.brave.Browser",
-        "com.microsoft.edgemac", "com.vivaldi.Vivaldi", "com.operasoftware.Opera",
+        "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.canary",
+        "org.chromium.Chromium", "net.imput.helium",
+        "com.brave.Browser", "com.brave.Browser.beta", "com.brave.Browser.nightly",
+        "com.microsoft.edgemac", "com.microsoft.edgemac.Beta", "com.microsoft.edgemac.Dev",
+        "com.vivaldi.Vivaldi", "com.operasoftware.Opera", "com.operasoftware.OperaGX",
     ]
     private static let safari = "com.apple.Safari"
     private static let queue = DispatchQueue(label: "dynamicisland.focus")
@@ -85,12 +89,16 @@ enum WindowFocuser {
 
         // Window showing the track, else the app's main/first window.
         let lower = title.lowercased()
-        let target = windows.first { !lower.isEmpty && (string($0, kAXTitleAttribute)?.lowercased().contains(lower) ?? false) }
+        let matched = windows.first { !lower.isEmpty && (string($0, kAXTitleAttribute)?.lowercased().contains(lower) ?? false) }
+        let target = matched
             ?? windows.first { bool($0, kAXMainAttribute) }
             ?? windows[0]
 
         let minimized = bool(target, kAXMinimizedAttribute)
-        if isFront && !minimized && bool(target, kAXMainAttribute) {
+        // Minimize only when we're sure: this exact window is the focused one
+        // of the frontmost app. Single-window players (Spotify, Music) count.
+        let sure = matched != nil || windows.count == 1
+        if isFront && !minimized && bool(target, kAXMainAttribute) && bool(target, kAXFocusedAttribute) && sure {
             AXUIElementSetAttributeValue(target, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
         } else {
             AXUIElementSetAttributeValue(target, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
@@ -112,7 +120,7 @@ enum WindowFocuser {
         tell application id "\(bundleID)"
             if \(minimizeIfFront) and (count of windows) > 0 then
                 set fw to front window
-                if (minimized of fw is false) and ("\(t)" is "" or title of active tab of fw contains "\(t)") then
+                if (minimized of fw is false) and ("\(t)" is not "") and (title of active tab of fw contains "\(t)") then
                     set minimized of fw to true
                     return true
                 end if
@@ -141,7 +149,7 @@ enum WindowFocuser {
         tell application "Safari"
             if \(minimizeIfFront) and (count of windows) > 0 then
                 set fw to front window
-                if (miniaturized of fw is false) and ("\(t)" is "" or name of current tab of fw contains "\(t)") then
+                if (miniaturized of fw is false) and ("\(t)" is not "") and (name of current tab of fw contains "\(t)") then
                     set miniaturized of fw to true
                     return true
                 end if

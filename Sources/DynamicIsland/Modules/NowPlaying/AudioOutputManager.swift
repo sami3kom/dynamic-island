@@ -86,6 +86,9 @@ final class AudioOutputManager {
     /// Volume / mute changed from OUTSIDE the island (keys, Control Center…).
     @ObservationIgnored var onExternalVolumeChange: ((_ volume: Float, _ muted: Bool) -> Void)?
 
+    /// Any change of output device or of its capabilities (volume settable…).
+    @ObservationIgnored var onDeviceChange: (() -> Void)?
+
     /// Called when the default output changes (e.g. AirPods connected).
     /// `byUser` is true when the change came from our own picker.
     @ObservationIgnored var onRouteChange: ((Device, _ byUser: Bool) -> Void)?
@@ -174,6 +177,7 @@ final class AudioOutputManager {
         currentID = id
         refreshDevices()
         refreshVolume()
+        onDeviceChange?()
         if announce, changed, let dev = current {
             onRouteChange?(dev, Date().timeIntervalSince(selectedByUserAt) < 2)
         }

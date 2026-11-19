@@ -79,7 +79,45 @@ final class IslandController {
         panel?.setFrame(frame, display: true)
         panel?.contentView?.frame = NSRect(origin: .zero, size: size)
         panel?.orderFrontRegardless()
+        fitPanel(immediately: true)
         updateMouseInteraction()
+    }
+
+    // MARK: Panel footprint
+
+    @ObservationIgnored private var shrinkTask: Task<Void, Never>?
+
+    /// Keep the (invisible) window only as big as the island needs, so it never
+    /// overlaps other floating windows. Grows BEFORE an opening animation;
+    /// shrinks only AFTER a closing animation has finished.
+    private func fitPanel(for upcoming: IslandState? = nil, immediately: Bool = false) {
+        guard let screen, let panel else { return }
+        let state = upcoming ?? self.state
+        let target: CGSize
+        if state >= .peek {
+            target = metrics.panelSize
+        } else {
+            let g = metrics.geometry(for: .compact, expandedContentHeight: 0, compactSide: compactSide)
+            target = CGSize(width: g.size.width + 80, height: g.size.height + metrics.topInset + 24)
+        }
+        let apply = { [weak self] in
+            guard let self, let panel = self.panel, let screen = self.screen else { return }
+            let frame = NSRect(x: screen.frame.midX - target.width / 2, y: screen.frame.maxY - target.height,
+                               width: target.width, height: target.height)
+            if panel.frame != frame { panel.setFrame(frame, display: false) }
+        }
+        shrinkTask?.cancel()
+        let growing = target.width >= panel.frame.width && target.height >= panel.frame.height
+        if immediately || growing || state >= .peek {
+            apply()
+        } else {
+            shrinkTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(0.7))
+                guard !Task.isCancelled else { return }
+                apply()
+            }
+        }
+        _ = screen
     }
 
     // MARK: State machine
@@ -90,9 +128,11 @@ final class IslandController {
 
     func setState(_ newState: IslandState) {
         guard newState != state else { return }
+        if newState >= .peek { fitPanel(for: newState) }   // make room first, then animate into it
         withAnimation(newState > state ? Motion.open : Motion.close) {
             state = newState
         }
+        fitPanel()
         updateMouseInteraction()
     }
 
@@ -104,6 +144,7 @@ final class IslandController {
         guard module?.id != activeModule?.id else { return }
         withAnimation(Motion.open) { activeModule = module }
         if state != .expanded { setState(restingState) }
+        fitPanel()   // compact width depends on the module
     }
 
     func updateExpandedContentHeight(_ h: CGFloat) {

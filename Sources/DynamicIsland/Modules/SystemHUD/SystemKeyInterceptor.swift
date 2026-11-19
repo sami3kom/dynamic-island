@@ -8,34 +8,49 @@ import ApplicationServices
 /// How: a session event tap sees the "system defined" key events BEFORE the
 /// system does. We apply the change ourselves and drop the event.
 ///
+/// Runs on its OWN thread: the decision (pass or swallow) is a few integer
+/// checks, so system key events are never delayed by the UI thread being
+/// busy drawing animations. The actual work is handed to the main thread.
+///
 /// Backup by design: the tap lives inside this process. Quit or crash →
 /// the tap is gone → keys go straight to macOS → its own HUD is back.
-///
-/// Needs Accessibility permission (one-time prompt). Without it, nothing is
-/// intercepted and macOS keeps handling the keys.
-@MainActor
-final class SystemKeyInterceptor {
-    enum Action {
+/// Needs Accessibility permission; without it nothing is intercepted.
+final class SystemKeyInterceptor: @unchecked Sendable {
+    enum Action: Sendable {
         case volumeUp(fine: Bool), volumeDown(fine: Bool), mute
         case brightnessUp(fine: Bool), brightnessDown(fine: Bool)
     }
 
-    /// Return true when the action was handled (event gets swallowed).
-    /// Return false to let macOS handle it (e.g. HDMI output without volume).
-    var handler: ((Action) -> Bool)?
-    /// Checked per event; false → everything passes through (setting off).
-    var isEnabled: () -> Bool = { true }
+    /// What the tap thread may decide on its own (set from the main thread).
+    struct Flags: Sendable {
+        var enabled = false
+        var volumeControllable = true     // false on e.g. HDMI → let macOS handle it
+        var brightnessAvailable = true
+    }
 
+    /// Called on the MAIN thread for every swallowed key-down.
+    var onAction: (@MainActor @Sendable (Action) -> Void)?
+
+    private let lock = NSLock()
+    private var _flags = Flags()
+    var flags: Flags {
+        get { lock.withLock { _flags } }
+        set { lock.withLock { _flags = newValue } }
+    }
+
+    // Tap-thread state
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
-    /// Key codes whose key-down we swallowed (their key-up must be swallowed too).
+    private var runLoop: CFRunLoop?
+    private var thread: Thread?
     private var swallowed = Set<Int>()
 
-    var isRunning: Bool { tap != nil }
+    var isRunning: Bool { lock.withLock { tap != nil } }
 
     static var hasPermission: Bool { AXIsProcessTrusted() }
 
     /// Shows the system prompt and opens the Accessibility pane.
+    @MainActor
     static func requestPermission() {
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(opts)
@@ -46,7 +61,7 @@ final class SystemKeyInterceptor {
 
     @discardableResult
     func start() -> Bool {
-        guard tap == nil else { return true }
+        if isRunning { return true }
         let mask = CGEventMask(1 << 14)   // NX_SYSDEFINED (media / volume / brightness keys)
         let refcon = Unmanaged.passUnretained(self).toOpaque()
         guard let t = CGEvent.tapCreate(
@@ -57,32 +72,56 @@ final class SystemKeyInterceptor {
             callback: { _, type, event, refcon in
                 guard let refcon else { return Unmanaged.passUnretained(event) }
                 let me = Unmanaged<SystemKeyInterceptor>.fromOpaque(refcon).takeUnretainedValue()
-                return MainActor.assumeIsolated { me.handle(type: type, event: event) }
+                return me.handle(type: type, event: event)
             },
             userInfo: refcon
         ) else { return false }
 
-        tap = t
-        source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        CGEvent.tapEnable(tap: t, enable: true)
+        let src = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
+        lock.withLock {
+            tap = t
+            source = src
+        }
+        let ready = DispatchSemaphore(value: 0)
+        let th = Thread { [weak self] in
+            guard let self else { ready.signal(); return }
+            let rl = CFRunLoopGetCurrent()
+            self.lock.withLock { self.runLoop = rl }
+            CFRunLoopAddSource(rl, src, .commonModes)
+            CGEvent.tapEnable(tap: t, enable: true)
+            ready.signal()
+            CFRunLoopRun()   // until stop()
+        }
+        th.name = "dynamicisland.keytap"
+        th.qualityOfService = .userInteractive
+        thread = th
+        th.start()
+        ready.wait()
         return true
     }
 
     func stop() {
-        if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
-        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
-        tap = nil
-        source = nil
-        swallowed.removeAll()
+        let (t, rl, src) = lock.withLock { (tap, runLoop, source) }
+        if let t { CGEvent.tapEnable(tap: t, enable: false) }
+        if let rl, let src { CFRunLoopRemoveSource(rl, src, .commonModes) }
+        if let rl { CFRunLoopStop(rl) }
+        if let t { CFMachPortInvalidate(t) }
+        lock.withLock {
+            tap = nil
+            source = nil
+            runLoop = nil
+        }
+        thread = nil
     }
+
+    // MARK: Tap thread
 
     private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         let pass = Unmanaged.passUnretained(event)
 
-        // macOS disables slow taps; turn it straight back on.
+        // macOS disables taps it considers slow; turn it straight back on.
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            if let t = lock.withLock({ tap }) { CGEvent.tapEnable(tap: t, enable: true) }
             return pass
         }
         guard type.rawValue == 14, let ns = NSEvent(cgEvent: event), ns.subtype.rawValue == 8 else { return pass }
@@ -91,23 +130,23 @@ final class SystemKeyInterceptor {
         let isDown = ((ns.data1 & 0xFF00) >> 8) == 0xA
 
         // Key-up of something we swallowed → swallow it too.
-        if !isDown {
-            return swallowed.remove(code) != nil ? nil : pass
-        }
+        if !isDown { return swallowed.remove(code) != nil ? nil : pass }
 
-        guard isEnabled() else { return pass }
-        // ⇧⌥ + key = fine steps, exactly like macOS.
+        let f = flags
+        guard f.enabled else { return pass }
         let fine = ns.modifierFlags.contains(.shift) && ns.modifierFlags.contains(.option)
-        let action: Action? = switch code {
-        case 0: .volumeUp(fine: fine)
-        case 1: .volumeDown(fine: fine)
-        case 7: .mute
-        case 2: .brightnessUp(fine: fine)
-        case 3: .brightnessDown(fine: fine)
-        default: nil       // media keys etc. → untouched
+        let action: Action
+        switch code {
+        case 0 where f.volumeControllable: action = .volumeUp(fine: fine)
+        case 1 where f.volumeControllable: action = .volumeDown(fine: fine)
+        case 7 where f.volumeControllable: action = .mute
+        case 2 where f.brightnessAvailable: action = .brightnessUp(fine: fine)
+        case 3 where f.brightnessAvailable: action = .brightnessDown(fine: fine)
+        default: return pass       // media keys etc. → untouched
         }
-        guard let action, handler?(action) == true else { return pass }
         swallowed.insert(code)
+        let cb = onAction
+        DispatchQueue.main.async { MainActor.assumeIsolated { cb?(action) } }
         return nil
     }
 }

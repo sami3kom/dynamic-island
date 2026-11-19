@@ -78,8 +78,8 @@ final class SystemHUDModule: IslandModule {
             }
         }
 
-        interceptor.handler = { [weak self] action in self?.perform(action) ?? false }
-        interceptor.isEnabled = { AppSettings.shared.replaceSystemHUD }
+        interceptor.onAction = { [weak self] action in self?.perform(action) }
+        output.onDeviceChange = { [weak self] in self?.syncInterceptorFlags() }
         AppSettings.onReplaceSystemHUDChange = { [weak self] on in self?.applyReplaceSetting(on) }
         applyReplaceSetting(settings.replaceSystemHUD)
     }
@@ -93,9 +93,17 @@ final class SystemHUDModule: IslandModule {
     private(set) var isReplacingSystemHUD = false
     private(set) var needsPermission = false
 
+    /// What the tap thread may decide by itself (it can't touch main-thread state).
+    private func syncInterceptorFlags() {
+        interceptor.flags = .init(enabled: settings.replaceSystemHUD,
+                                  volumeControllable: output.canSetVolume,
+                                  brightnessAvailable: display.isAvailable)
+    }
+
     private func applyReplaceSetting(_ on: Bool) {
         permissionPoll?.invalidate()
         permissionPoll = nil
+        syncInterceptorFlags()
         guard on else {
             interceptor.stop()
             SystemOSD.restore()
@@ -128,7 +136,7 @@ final class SystemHUDModule: IslandModule {
     func requestPermission() { SystemKeyInterceptor.requestPermission() }
 
     /// Apply an intercepted key exactly like macOS would (1/16 steps, ⇧⌥ = 1/64).
-    private func perform(_ action: SystemKeyInterceptor.Action) -> Bool {
+    private func perform(_ action: SystemKeyInterceptor.Action) {
         func stepped(_ v: Float, _ dir: Float, fine: Bool) -> Float {
             let step: Float = fine ? 1 / 64 : 1 / 16
             let next = ((v / step).rounded() + dir) * step     // snap to the grid, like macOS
@@ -136,7 +144,6 @@ final class SystemHUDModule: IslandModule {
         }
         switch action {
         case .volumeUp(let fine), .volumeDown(let fine):
-            guard output.canSetVolume else { return false }   // e.g. HDMI → let macOS handle it
             let dir: Float = { if case .volumeUp = action { return 1 } else { return -1 } }()
             if output.isMuted, dir > 0 { output.setMute(false) }
             output.setVolume(stepped(output.isMuted ? 0 : output.volume, dir, fine: fine))
@@ -145,12 +152,10 @@ final class SystemHUDModule: IslandModule {
             output.toggleMute()
             show(.volume, force: true)
         case .brightnessUp(let fine), .brightnessDown(let fine):
-            guard display.isAvailable else { return false }
             let dir: Float = { if case .brightnessUp = action { return 1 } else { return -1 } }()
             display.set(stepped(display.brightness, dir, fine: fine))
             show(.brightness, force: true)
         }
-        return true
     }
 
     // MARK: Showing
