@@ -27,6 +27,9 @@ struct ArtworkView: View {
 }
 
 /// Equalizer bars: animate while playing, settle to dots when paused.
+/// Live equalizer bars. Animated by Core Animation (the window server runs
+/// the motion), so the app itself does no per-frame work: about zero CPU
+/// while music plays, instead of redrawing the view 60 times a second.
 struct EqualizerView: View {
     let isPlaying: Bool
     let color: Color
@@ -34,23 +37,84 @@ struct EqualizerView: View {
     let height: CGFloat
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.16, paused: !isPlaying)) { ctx in
-            let t = ctx.date.timeIntervalSinceReferenceDate
-            HStack(spacing: max(1.5, height * 0.12)) {
-                ForEach(0..<barCount, id: \.self) { i in
-                    // Two incommensurate waves per bar → organic, never-repeating motion.
-                    let f1 = 2.3 + Double(i) * 0.9, f2 = 5.1 - Double(i) * 0.6
-                    let v = isPlaying
-                        ? 0.25 + 0.75 * abs(sin(t * f1 + Double(i) * 1.7) * 0.65 + sin(t * f2) * 0.35)
-                        : 0.22
-                    Capsule()
-                        .fill(color)
-                        .frame(width: max(2, height * 0.2), height: max(3, height * v))
-                        .animation(.easeInOut(duration: 0.16), value: v)
-                }
-            }
-            .frame(height: height)
+        let barWidth = max(2, height * 0.2)
+        let spacing = max(1.5, height * 0.12)
+        EqualizerLayerView(isPlaying: isPlaying, color: NSColor(color), barCount: barCount,
+                           barWidth: barWidth, spacing: spacing, height: height)
+            .frame(width: CGFloat(barCount) * barWidth + CGFloat(barCount - 1) * spacing, height: height)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct EqualizerLayerView: NSViewRepresentable {
+    let isPlaying: Bool
+    let color: NSColor
+    let barCount: Int
+    let barWidth: CGFloat
+    let spacing: CGFloat
+    let height: CGFloat
+
+    func makeNSView(context: Context) -> EqualizerNSView { EqualizerNSView() }
+
+    func updateNSView(_ v: EqualizerNSView, context: Context) {
+        v.configure(count: barCount, width: barWidth, spacing: spacing, height: height,
+                    color: color, playing: isPlaying)
+    }
+}
+
+final class EqualizerNSView: NSView {
+    private var bars: [CALayer] = []
+    private var state: (Int, CGFloat, CGFloat, CGFloat, Bool)?
+    private var color: NSColor = .white
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = false
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override var isFlipped: Bool { true }
+
+    func configure(count: Int, width: CGFloat, spacing: CGFloat, height: CGFloat, color: NSColor, playing: Bool) {
+        if self.color != color {
+            self.color = color
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            bars.forEach { $0.backgroundColor = color.cgColor }
+            CATransaction.commit()
         }
+        guard state.map({ $0 != (count, width, spacing, height, playing) }) ?? true else { return }
+        state = (count, width, spacing, height, playing)
+
+        if bars.count != count {
+            bars.forEach { $0.removeFromSuperlayer() }
+            bars = (0..<count).map { _ in
+                let l = CALayer()
+                l.backgroundColor = color.cgColor
+                layer?.addSublayer(l)
+                return l
+            }
+        }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        for (i, bar) in bars.enumerated() {
+            bar.cornerRadius = width / 2
+            // Anchored at the vertical center, scaled in Y: grows both ways.
+            bar.bounds = CGRect(x: 0, y: 0, width: width, height: height)
+            bar.position = CGPoint(x: CGFloat(i) * (width + spacing) + width / 2, y: height / 2)
+            bar.removeAllAnimations()
+            bar.transform = CATransform3DMakeScale(1, playing ? 0.5 : 0.22, 1)
+            guard playing else { continue }
+            // Two layered loops per bar with unrelated periods → organic motion.
+            let a = CABasicAnimation(keyPath: "transform.scale.y")
+            a.fromValue = 0.25
+            a.toValue = 1.0
+            a.duration = 0.32 + Double((i * 37) % 5) * 0.06
+            a.autoreverses = true
+            a.repeatCount = .infinity
+            a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            a.timeOffset = Double(i) * 0.17
+            bar.add(a, forKey: "eq")
+        }
+        CATransaction.commit()
     }
 }
 

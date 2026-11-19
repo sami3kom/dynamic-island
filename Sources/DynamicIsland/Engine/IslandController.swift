@@ -113,6 +113,10 @@ final class IslandController {
     @ObservationIgnored private var swipeAccumulator: CGFloat = 0
     @ObservationIgnored private var lastSwipe = Date.distantPast
     @ObservationIgnored private var lastMouse = NSPoint(x: -1, y: -1)
+    @ObservationIgnored private var verticalAccumulator: CGFloat = 0
+    @ObservationIgnored private var lastPressureStage = 0
+    /// Force click on the island (set by the app: play / pause).
+    @ObservationIgnored var onForceClick: (() -> Void)?
 
     // MARK: Full screen
 
@@ -138,7 +142,8 @@ final class IslandController {
     init() {
         let screen = NSScreen.islandScreen ?? NSScreen.screens[0]
         self.screen = screen
-        self.metrics = IslandMetrics(screen: screen, preference: AppSettings.shared.style)
+        self.metrics = IslandMetrics(screen: screen, preference: AppSettings.shared.style,
+                                     sizeScale: AppSettings.shared.islandSize.scale)
     }
 
     // MARK: Lifecycle
@@ -165,7 +170,8 @@ final class IslandController {
         guard let screen = NSScreen.islandScreen else { return }
         self.screen = screen
         if fullScreen.screen?.displayID != screen.displayID { fullScreen.screen = screen }
-        metrics = IslandMetrics(screen: screen, preference: stylePreference)
+        metrics = IslandMetrics(screen: screen, preference: stylePreference,
+                                sizeScale: AppSettings.shared.islandSize.scale)
 
         let size = metrics.panelSize
         let frame = NSRect(x: screen.frame.midX - size.width / 2,
@@ -421,6 +427,20 @@ final class IslandController {
             monitors.append(d)
         }
         // Scroll events only reach us while the cursor is over the island.
+        // Force click (press firmly on a Force Touch trackpad) → play / pause.
+        if let f = NSEvent.addLocalMonitorForEvents(matching: .pressure, handler: { [weak self] e in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if e.stage == 2, self.lastPressureStage < 2, AppSettings.shared.forceClickPlayPause {
+                    self.onForceClick?()
+                    Haptics.tap()
+                }
+                self.lastPressureStage = e.stage
+            }
+            return e
+        }) {
+            monitors.append(f)
+        }
         // Two-finger click (right click) on the island → our menu, nothing else.
         if let r = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown, handler: { [weak self] e in
             let handled = MainActor.assumeIsolated { () -> Bool in
@@ -454,6 +474,14 @@ final class IslandController {
         if abs(e.scrollingDeltaY) > abs(e.scrollingDeltaX) {
             var dy = e.scrollingDeltaY * (e.hasPreciseScrollingDeltas ? 1 : 8)
             if e.isDirectionInvertedFromDevice { dy = -dy }   // natural scrolling → "fingers up" is positive
+            if AppSettings.shared.scrollAction == .openClose {
+                // Fingers down pulls the island open, fingers up tucks it away.
+                if e.phase == .began { verticalAccumulator = 0 }
+                verticalAccumulator += dy
+                if verticalAccumulator < -40, state != .expanded { setState(.expanded); verticalAccumulator = 0; Haptics.tick() }
+                if verticalAccumulator > 40, state == .expanded { setState(restingState); verticalAccumulator = 0; Haptics.tick() }
+                return
+            }
             activeModule?.handleVerticalScroll(dy)
             return
         }
@@ -466,7 +494,7 @@ final class IslandController {
         // Open card → swipe pages between cards; resting → the module's gesture.
         if state == .expanded {
             if expandedModule?.consumesHorizontalScroll != true { page(dir == .left ? 1 : -1) }
-        } else {
+        } else if AppSettings.shared.swipeSkipsTracks {
             activeModule?.handleSwipe(dir)
         }
     }
@@ -565,8 +593,10 @@ final class IslandController {
         // banner that is showing (e.g. volume → Sound & Display card).
         let target: (any IslandModule)? = onBubble ? secondaryModule : (state == .peek ? announcer : nil)
         hoverTask?.cancel()
+        // Click-to-open mode: hovering never opens, leaving still closes.
+        if inside, !AppSettings.shared.openOnHover { return }
         hoverTask = Task { [weak self] in
-            let delay = inside ? Motion.hoverOpenDelay : Motion.hoverCloseDelay
+            let delay = inside ? AppSettings.shared.hoverSpeed.delay : Motion.hoverCloseDelay
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled, let self else { return }
             if inside, let target, target.id != self.activeModule?.id {

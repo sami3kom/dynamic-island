@@ -85,6 +85,30 @@ private struct SettingsView: View {
                 }
             }
 
+            Section("Look") {
+                Picker("Size", selection: $settings.islandSize) {
+                    ForEach(IslandSize.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Toggle("Open when the pointer rests on the island", isOn: $settings.openOnHover)
+                Picker("Opening speed", selection: $settings.hoverSpeed) {
+                    ForEach(HoverSpeed.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .disabled(!settings.openOnHover)
+            }
+
+            Section {
+                Picker("Two-finger scroll up and down", selection: $settings.scrollAction) {
+                    ForEach(ScrollAction.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Toggle("Swipe sideways to skip tracks", isOn: $settings.swipeSkipsTracks)
+                Toggle("Force click to play or pause", isOn: $settings.forceClickPlayPause)
+            } header: {
+                Text("Gestures")
+            } footer: {
+                Text("On the open island, swiping sideways moves between cards. A two-finger click opens a quick menu. Force click means pressing firmly until you feel a second click.")
+                    .foregroundStyle(.secondary)
+            }
+
             Section {
                 Toggle("Smart order: what's live comes first", isOn: $settings.smartPageOrder)
                 ForEach(Array(settings.pageOrder.enumerated()), id: \.element) { i, id in

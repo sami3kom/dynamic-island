@@ -20,22 +20,87 @@ final class PrivacyModule: IslandModule {
 
     private(set) var cameraOn = false
     private(set) var micOn = false
+    private(set) var screenOn = false
     /// What the banner says.
     private(set) var announcement: (kind: Kind, app: String?) = (.mic, nil)
-    enum Kind { case camera, mic }
+    enum Kind { case camera, mic, screen }
+
+    /// From Control Center (read by the Focus module).
+    func setScreenRecording(_ on: Bool) {
+        guard on != screenOn else { return }
+        let before = showsDots
+        withAnimation(.snappy) { screenOn = on }
+        if on, AppSettings.shared.showPrivacyDots {
+            announcement = (.screen, nil)
+            onPeek?()
+        }
+        if showsDots != before { onDotsChange?() }
+    }
 
     @ObservationIgnored var onActiveChange: (() -> Void)?
     @ObservationIgnored var onPeek: (() -> Void)?
     @ObservationIgnored private var timer: Timer?
     /// Dots appeared / disappeared (the island resizes).
     @ObservationIgnored var onDotsChange: (() -> Void)?
-    var showsDots: Bool { AppSettings.shared.showPrivacyDots && (cameraOn || micOn) }
+    var showsDots: Bool { AppSettings.shared.showPrivacyDots && (cameraOn || micOn || screenOn) }
 
+    /// Event-driven: CoreAudio and CoreMediaIO tell us when a microphone or
+    /// camera starts or stops. A slow backup check covers devices that
+    /// appear later (USB cameras, AirPods mics).
     func start() {
         poll()
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.poll() }
+        listen()
+        timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.listen()
+                self?.poll()
+            }
         }
+    }
+
+    @ObservationIgnored private var watchedMics = Set<AudioObjectID>()
+    @ObservationIgnored private var watchedCams = Set<CMIOObjectID>()
+    @ObservationIgnored private var watchingDefaultInput = false
+
+    private func listen() {
+        let changed: @Sendable () -> Void = { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.poll() } }
+        }
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                                              mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        if !watchingDefaultInput {
+            watchingDefaultInput = AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, nil) { _, _ in
+                changed()
+            } == noErr
+        }
+        var dev = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        if AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &dev) == noErr,
+           dev != 0, !watchedMics.contains(dev) {
+            var run = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
+                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+            if AudioObjectAddPropertyListenerBlock(dev, &run, nil, { _, _ in changed() }) == noErr { watchedMics.insert(dev) }
+        }
+        for cam in Self.cameraIDs() where !watchedCams.contains(cam) {
+            var run = CMIOObjectPropertyAddress(mSelector: CMIOObjectPropertySelector(kCMIODevicePropertyDeviceIsRunningSomewhere),
+                                                mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),
+                                                mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))
+            if CMIOObjectAddPropertyListenerBlock(cam, &run, DispatchQueue.main, { _, _ in changed() }) == noErr {
+                watchedCams.insert(cam)
+            }
+        }
+    }
+
+    static func cameraIDs() -> [CMIOObjectID] {
+        var addr = CMIOObjectPropertyAddress(mSelector: CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices),
+                                             mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),
+                                             mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))
+        var size: UInt32 = 0
+        guard CMIOObjectGetPropertyDataSize(CMIOObjectID(kCMIOObjectSystemObject), &addr, 0, nil, &size) == noErr, size > 0 else { return [] }
+        var ids = [CMIOObjectID](repeating: 0, count: Int(size) / MemoryLayout<CMIOObjectID>.size)
+        var used: UInt32 = 0
+        guard CMIOObjectGetPropertyData(CMIOObjectID(kCMIOObjectSystemObject), &addr, 0, nil, size, &used, &ids) == noErr else { return [] }
+        return ids
     }
 
     @ObservationIgnored private var busy = false
@@ -133,10 +198,10 @@ final class PrivacyModule: IslandModule {
 private struct PrivacyBanner: View {
     let module: PrivacyModule
     var body: some View {
-        let cam = module.announcement.kind == .camera
-        SlimBanner(symbol: cam ? "video.fill" : "mic.fill",
-                   tint: cam ? .green : .orange,
-                   title: cam ? "Camera in use" : "Microphone in use",
+        let kind = module.announcement.kind
+        SlimBanner(symbol: kind == .camera ? "video.fill" : kind == .mic ? "mic.fill" : "record.circle",
+                   tint: kind == .camera ? .green : kind == .mic ? .orange : .purple,
+                   title: kind == .camera ? "Camera in use" : kind == .mic ? "Microphone in use" : "Screen is being recorded",
                    value: module.announcement.app,
                    valueTint: IslandType.secondary) {
             Color.clear
@@ -151,9 +216,11 @@ struct PrivacyDots: View {
         HStack(spacing: 4) {
             if module.cameraOn { dot(.green) }
             if module.micOn { dot(.orange) }
+            if module.screenOn { dot(.purple) }
         }
         .animation(.snappy, value: module.cameraOn)
         .animation(.snappy, value: module.micOn)
+        .animation(.snappy, value: module.screenOn)
     }
     private func dot(_ c: Color) -> some View {
         Circle().fill(c).frame(width: 6, height: 6)

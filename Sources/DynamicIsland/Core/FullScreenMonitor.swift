@@ -31,7 +31,7 @@ final class FullScreenMonitor {
             })
         }
         // In-app full screen (e.g. a video player) without a space change.
-        timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.check() }
         }
         check()

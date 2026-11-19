@@ -61,7 +61,10 @@ final class KeyboardBacklightModule: IslandModule {
 
     func start() {
         guard KeyboardBacklight.shared.isAvailable else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: true) { [weak self] _ in
+        NotificationCenter.default.addObserver(forName: .keyboardBacklightChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.poll() }
+        }
+        timer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
         }
     }
@@ -98,4 +101,8 @@ private struct KeyboardBanner: View {
             LevelBar(value: CGFloat(module.level)).padding(.horizontal, 2)
         }
     }
+}
+
+extension Notification.Name {
+    static let keyboardBacklightChanged = Notification.Name("dynamicisland.keyboardBacklightChanged")
 }

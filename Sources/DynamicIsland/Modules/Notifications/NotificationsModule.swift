@@ -34,9 +34,58 @@ final class NotificationsModule: IslandModule {
     @ObservationIgnored private var primed = false
     @ObservationIgnored private var busy = false
 
+    /// Event-driven: an Accessibility observer on Notification Center wakes
+    /// us when a banner appears; then we check quickly for a few seconds
+    /// (to read it and close macOS's copy). A slow backup check runs every 3 s.
     func start() {
-        timer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.poll() }
+        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.attachObserver()
+                self?.poll()
+            }
+        }
+        attachObserver()
+    }
+
+    @ObservationIgnored private var observer: AXObserver?
+    @ObservationIgnored private var observedPID: pid_t = 0
+    @ObservationIgnored private var burst: Timer?
+    @ObservationIgnored private var burstUntil = Date.distantPast
+
+    private func attachObserver() {
+        guard AXIsProcessTrusted(),
+              let nc = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first,
+              nc.processIdentifier != observedPID else { return }
+        let pid = nc.processIdentifier
+        var obs: AXObserver?
+        let callback: AXObserverCallback = { _, _, _, refcon in
+            guard let refcon else { return }
+            let me = Unmanaged<NotificationsModule>.fromOpaque(refcon).takeUnretainedValue()
+            MainActor.assumeIsolated { me.wake() }
+        }
+        guard AXObserverCreate(pid, callback, &obs) == .success, let obs else { return }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, axTimeout)
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        for n in [kAXWindowCreatedNotification, kAXCreatedNotification, kAXLayoutChangedNotification] {
+            AXObserverAddNotification(obs, app, n as CFString, me)
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(obs), .defaultMode)
+        observer = obs
+        observedPID = pid
+    }
+
+    /// Something changed in Notification Center: check every 0.25 s for 4 s.
+    private func wake() {
+        burstUntil = Date().addingTimeInterval(4)
+        guard burst == nil else { return }
+        poll()
+        burst = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self else { t.invalidate(); return }
+                if Date() > self.burstUntil { t.invalidate(); self.burst = nil; return }
+                self.poll()
+            }
         }
     }
 

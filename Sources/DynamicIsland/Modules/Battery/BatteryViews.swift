@@ -158,11 +158,27 @@ struct BatteryLowPeek: View {
 struct BatteryExpanded: View {
     let module: BatteryModule
 
-    /// Just the two facts that matter: how full, and what it's doing.
+    @State private var accessories: [AccessoryBatteries.Accessory] = []
+
+    /// How full, what it's doing; then connected accessories (if any).
     var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            mac
+            if !accessories.isEmpty {
+                VStack(spacing: 8) {
+                    ForEach(accessories) { AccessoryRow(item: $0) }
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.snappy, value: accessories)
+        .task { accessories = await AccessoryBatteries.fetch() }
+    }
+
+    private var mac: some View {
         let s = module.monitor.state
         let color = Look(module: module).liveColor
-        HStack(alignment: .center, spacing: 16) {
+        return HStack(alignment: .center, spacing: 16) {
             BatteryGlyph(percent: s.percent, color: color, showBolt: s.isCharging, width: 50)
             VStack(alignment: .leading, spacing: 1) {
                 Text("\(s.percent)%")
@@ -184,6 +200,31 @@ struct BatteryExpanded: View {
         if s.isOnHold { return "On Hold" }
         if s.isPluggedIn { return s.isCharged ? "Charged" : "Connected to Power" }
         return s.isLowPowerMode ? "Low Power Mode" : "On Battery"
+    }
+}
+
+/// 🖱 Magic Mouse ━━━━━━━━━━━━━  72%
+private struct AccessoryRow: View {
+    let item: AccessoryBatteries.Accessory
+    var body: some View {
+        let tint: Color = item.percent <= 20 ? .red : .white.opacity(0.85)
+        HStack(spacing: 10) {
+            Image(systemName: item.symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+                .frame(width: 20)
+            Text(item.name)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.8))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            LevelBar(value: CGFloat(item.percent) / 100, tint: tint)
+                .frame(width: 70)
+            Text("\(item.percent)%")
+                .font(IslandType.value)
+                .foregroundStyle(IslandType.secondary)
+                .frame(width: 36, alignment: .trailing)
+        }
     }
 }
 

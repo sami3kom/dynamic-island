@@ -23,9 +23,12 @@ final class FocusModule: IslandModule {
     @ObservationIgnored var onPeek: (() -> Void)?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var primed = false
+    /// Control Center also says when the screen is being recorded / shared.
+    @ObservationIgnored var onScreenRecording: ((Bool) -> Void)?
+    @ObservationIgnored private var lastScreen = false
 
     func start() {
-        timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
         }
     }
@@ -38,7 +41,11 @@ final class FocusModule: IslandModule {
         Background.run({ Self.read() }, then: { [weak self] result in
             guard let self else { return }
             self.busy = false
-            let (on, label) = result
+            let (on, label, screen) = result
+            if screen != self.lastScreen {
+                self.lastScreen = screen
+                self.onScreenRecording?(screen)
+            }
             defer { self.primed = true }
             guard on != self.isOn || (on && label != self.name) else { return }
             self.isOn = on
@@ -48,25 +55,31 @@ final class FocusModule: IslandModule {
     }
 
     /// Focus menu-bar item of Control Center: present = a Focus is on.
-    nonisolated private static func read() -> (Bool, String?) {
-        guard let cc = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.controlcenter").first else { return (false, nil) }
+    nonisolated private static func read() -> (Bool, String?, Bool) {
+        guard let cc = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.controlcenter").first else { return (false, nil, false) }
         let app = AXUIElementCreateApplication(cc.processIdentifier)
         AXUIElementSetMessagingTimeout(app, axTimeout)
         var bar: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, "AXExtrasMenuBar" as CFString, &bar) == .success,
-              let barEl = bar else { return (false, nil) }
+              let barEl = bar else { return (false, nil, false) }
         var kids: CFTypeRef?
         AXUIElementCopyAttributeValue(barEl as! AXUIElement, kAXChildrenAttribute as CFString, &kids)
+        var focus: (Bool, String?) = (false, nil)
+        var screen = false
         for item in (kids as? [AXUIElement]) ?? [] {
             var ident: CFTypeRef?
             AXUIElementCopyAttributeValue(item, kAXIdentifierAttribute as CFString, &ident)
-            guard let id = ident as? String, id.lowercased().contains("focus") else { continue }
+            guard let id = (ident as? String)?.lowercased() else { continue }
             var desc: CFTypeRef?
             AXUIElementCopyAttributeValue(item, kAXDescriptionAttribute as CFString, &desc)
             let d = (desc as? String).flatMap { $0.isEmpty ? nil : $0 }
-            return (true, d == "Focus" ? nil : d)
+            if id.contains("focus") { focus = (true, d == "Focus" ? nil : d) }
+            // "Control Center, Screen Recording is in use" (also screen sharing).
+            if id.contains("controlcenter"), let d, d.localizedCaseInsensitiveContains("screen recording")
+                || d.localizedCaseInsensitiveContains("screen sharing") { screen = true }
+            if id.contains("screencapture") || id.contains("screenrecording") { screen = true }
         }
-        return (false, nil)
+        return (focus.0, focus.1, screen)
     }
 
     // MARK: Views

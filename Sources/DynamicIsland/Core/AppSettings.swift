@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import Observation
 
 /// User preferences, persisted in UserDefaults (domain: local.dynamicisland).
@@ -88,6 +89,30 @@ final class AppSettings {
         didSet { defaults.set(shelfEnabled, forKey: Keys.shelfEnabled) }
     }
 
+    // Look & gestures
+    var islandSize: IslandSize {
+        didSet { defaults.set(islandSize.rawValue, forKey: Keys.islandSize); Self.onDisplayChange?() }
+    }
+    /// Open when the pointer rests on the island (off = click to open).
+    var openOnHover: Bool {
+        didSet { defaults.set(openOnHover, forKey: Keys.openOnHover) }
+    }
+    var hoverSpeed: HoverSpeed {
+        didSet { defaults.set(hoverSpeed.rawValue, forKey: Keys.hoverSpeed) }
+    }
+    /// Two-finger scroll up / down on the island.
+    var scrollAction: ScrollAction {
+        didSet { defaults.set(scrollAction.rawValue, forKey: Keys.scrollAction) }
+    }
+    /// Force click (press firmly) on the island = play / pause.
+    var forceClickPlayPause: Bool {
+        didSet { defaults.set(forceClickPlayPause, forKey: Keys.forceClickPlayPause) }
+    }
+    /// Two-finger swipe sideways on the closed island = next / previous track.
+    var swipeSkipsTracks: Bool {
+        didSet { defaults.set(swipeSkipsTracks, forKey: Keys.swipeSkipsTracks) }
+    }
+
     // Cards (pages of the open island)
     static let defaultPageOrder = ["nowPlaying", "calendar", "timer", "shelf", "mirror", "battery"]
     /// Your order of the cards.
@@ -162,6 +187,12 @@ final class AppSettings {
 
     private enum Keys {
         static let style = "style"
+        static let islandSize = "islandSize"
+        static let openOnHover = "openOnHover"
+        static let hoverSpeed = "hoverSpeed"
+        static let scrollAction = "scrollAction"
+        static let forceClickPlayPause = "forceClickPlayPause"
+        static let swipeSkipsTracks = "swipeSkipsTracks"
         static let hideSystemBanners = "hideSystemBanners"
         static let pageOrder = "pageOrder"
         static let hiddenPages = "hiddenPages"
@@ -199,6 +230,12 @@ final class AppSettings {
     private init() {
         defaults.register(defaults: [
             Keys.style: IslandStylePreference.auto.rawValue,
+            Keys.islandSize: IslandSize.standard.rawValue,
+            Keys.openOnHover: true,
+            Keys.hoverSpeed: HoverSpeed.normal.rawValue,
+            Keys.scrollAction: ScrollAction.volume.rawValue,
+            Keys.forceClickPlayPause: true,
+            Keys.swipeSkipsTracks: true,
             Keys.hideSystemBanners: true,
             Keys.pageOrder: AppSettings.defaultPageOrder,
             Keys.hiddenPages: [String](),
@@ -247,6 +284,12 @@ final class AppSettings {
         hiddenPages = defaults.stringArray(forKey: Keys.hiddenPages) ?? []
         smartPageOrder = defaults.bool(forKey: Keys.smartPageOrder)
         hideSystemBanners = defaults.bool(forKey: Keys.hideSystemBanners)
+        islandSize = IslandSize(rawValue: defaults.string(forKey: Keys.islandSize) ?? "") ?? .standard
+        openOnHover = defaults.bool(forKey: Keys.openOnHover)
+        hoverSpeed = HoverSpeed(rawValue: defaults.string(forKey: Keys.hoverSpeed) ?? "") ?? .normal
+        scrollAction = ScrollAction(rawValue: defaults.string(forKey: Keys.scrollAction) ?? "") ?? .volume
+        forceClickPlayPause = defaults.bool(forKey: Keys.forceClickPlayPause)
+        swipeSkipsTracks = defaults.bool(forKey: Keys.swipeSkipsTracks)
         display = IslandDisplayChoice(rawValue: defaults.string(forKey: Keys.display) ?? "") ?? .notch
         hideInFullScreen = defaults.bool(forKey: Keys.hideInFullScreen)
         hudInFullScreen = defaults.bool(forKey: Keys.hudInFullScreen)
@@ -268,4 +311,22 @@ final class AppSettings {
         batteryShowCharged = defaults.bool(forKey: Keys.batteryShowCharged)
         batteryLowAlerts = defaults.bool(forKey: Keys.batteryLowAlerts)
     }
+}
+
+enum IslandSize: String, CaseIterable {
+    case compact, standard, large
+    var title: String { switch self { case .compact: "Compact"; case .standard: "Standard"; case .large: "Large" } }
+    /// Scales the open card and banners (the band always hugs the notch).
+    var scale: CGFloat { switch self { case .compact: 0.9; case .standard: 1; case .large: 1.12 } }
+}
+
+enum HoverSpeed: String, CaseIterable {
+    case fast, normal, relaxed
+    var title: String { switch self { case .fast: "Instant"; case .normal: "Normal"; case .relaxed: "Relaxed" } }
+    var delay: TimeInterval { switch self { case .fast: 0.04; case .normal: 0.12; case .relaxed: 0.35 } }
+}
+
+enum ScrollAction: String, CaseIterable {
+    case volume, openClose
+    var title: String { switch self { case .volume: "Change the volume"; case .openClose: "Open and close the island" } }
 }

@@ -60,6 +60,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return AnyView(PrivacyDots(module: self.privacy))
         }
         controller.contextMenu = { [weak self] in self?.islandMenu() ?? NSMenu() }
+        controller.onForceClick = { [weak self] in
+            guard let self, self.nowPlaying.title != nil else { return }
+            self.nowPlaying.send(.togglePlayPause)
+        }
+        focus.onScreenRecording = { [weak self] on in self?.privacy.setScreenRecording(on) }
         controller.accessoryActive = { [weak self] in self?.privacy.showsDots ?? false }
         privacy.onDotsChange = { [weak self] in self?.controller.accessoryChanged() }
         controller.fileDropModuleID = shelf.id

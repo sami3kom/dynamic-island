@@ -75,7 +75,7 @@ final class SystemHUDModule: IslandModule {
 
         interceptor.onAction = { [weak self] action in self?.perform(action) }
         // Main-thread heartbeat for the key tap's safety net.
-        heartbeatTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+        heartbeatTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.interceptor.heartbeat = Date() }
         }
         RunLoop.main.add(heartbeatTimer!, forMode: .common)
@@ -158,7 +158,8 @@ final class SystemHUDModule: IslandModule {
         case .keyboardUp, .keyboardDown:
             let kb = KeyboardBacklight.shared
             let dir: Float = { if case .keyboardUp = action { return 1 } else { return -1 } }()
-            kb.set(stepped(kb.level ?? 0, dir, fine: false))     // the backlight module shows the banner
+            kb.set(stepped(kb.level ?? 0, dir, fine: false))
+            NotificationCenter.default.post(name: .keyboardBacklightChanged, object: nil)   // banner now
         case .brightnessUp(let fine), .brightnessDown(let fine):
             let dir: Float = { if case .brightnessUp = action { return 1 } else { return -1 } }()
             display.set(stepped(display.brightness, dir, fine: fine))

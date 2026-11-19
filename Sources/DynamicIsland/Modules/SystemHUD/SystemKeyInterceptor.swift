@@ -144,7 +144,7 @@ final class SystemKeyInterceptor: @unchecked Sendable {
         guard f.enabled else { return pass }
         // Island not responding? Let macOS handle the key (its own HUD shows),
         // so volume / brightness never go dead.
-        guard Date().timeIntervalSince(heartbeat) < 1.0 else { return pass }
+        guard Date().timeIntervalSince(heartbeat) < 1.5 else { return pass }
         let fine = ns.modifierFlags.contains(.shift) && ns.modifierFlags.contains(.option)
         let action: Action
         switch code {

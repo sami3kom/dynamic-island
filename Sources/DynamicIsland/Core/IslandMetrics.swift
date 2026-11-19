@@ -27,7 +27,11 @@ struct IslandMetrics {
     /// whatever style is chosen.
     let screenNotchHeight: CGFloat
 
-    init(screen: NSScreen, preference: IslandStylePreference) {
+    /// Size preference (Settings → Look).
+    var sizeScale: CGFloat = 1
+
+    init(screen: NSScreen, preference: IslandStylePreference, sizeScale: CGFloat = 1) {
+        self.sizeScale = sizeScale
         let resolved: ResolvedIslandStyle
         switch preference {
         case .auto: resolved = screen.hasNotch ? .notch : .island
@@ -65,10 +69,10 @@ struct IslandMetrics {
 
     /// Expanded width ≈ 2.4× the notch (374pt on a 156pt notch — iPhone's
     /// expanded island is 371pt), clamped.
-    var expandedWidth: CGFloat { min(max(core.width * 2.4, 350), 430).rounded() }
+    var expandedWidth: CGFloat { (min(max(core.width * 2.4, 350), 430) * sizeScale).rounded() }
 
     /// Peek banner: wider than compact, narrower than expanded (≈ 2.05× notch).
-    var peekWidth: CGFloat { max(min(max(core.width * 2.05, 300), 360), core.width + compactSide * 2 + 24).rounded() }
+    var peekWidth: CGFloat { (max(min(max(core.width * 2.05, 300), 360), core.width + compactSide * 2 + 24) * sizeScale).rounded() }
     /// Height of the banner row below the notch: rich = two lines + 32pt tile,
     /// slim = one line (volume, charging).
     func peekContentHeight(_ style: PeekStyle) -> CGFloat {

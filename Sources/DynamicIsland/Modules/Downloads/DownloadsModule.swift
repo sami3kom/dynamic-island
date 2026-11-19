@@ -36,9 +36,6 @@ final class DownloadsModule: IslandModule {
     func start() {
         watch()
         scan()
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scan() }
-        }
     }
 
     func watch() {
@@ -71,6 +68,16 @@ final class DownloadsModule: IslandModule {
             }
         }
         if wasActive != isActive { onActiveChange?() }
+        // Progress ticks only while something downloads; otherwise the folder
+        // watcher wakes us (zero work when idle).
+        if active != nil, timer == nil {
+            timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.scan() }
+            }
+        } else if active == nil {
+            timer?.invalidate()
+            timer = nil
+        }
     }
 
     func revealFinished() {
