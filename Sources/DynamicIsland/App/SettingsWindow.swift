@@ -194,6 +194,8 @@ private struct SettingsView: View {
             Section {
                 Toggle("Camera and microphone dots", isOn: $settings.showPrivacyDots)
                 Toggle("Notifications in the island", isOn: $settings.showNotifications)
+                Toggle("Hide macOS's own banner when the island shows it", isOn: $settings.hideSystemBanners)
+                    .disabled(!settings.showNotifications)
                 Toggle("Focus on and off", isOn: $settings.showFocus)
                 Toggle("Download progress", isOn: $settings.showDownloads)
                 Toggle("Keyboard backlight", isOn: $settings.showKeyboardBacklight)

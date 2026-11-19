@@ -32,28 +32,50 @@ final class NotificationsModule: IslandModule {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var seen = Set<String>()
     @ObservationIgnored private var primed = false
+    @ObservationIgnored private var busy = false
 
     func start() {
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
         }
     }
 
+    /// Reads banners off the main thread; new ones are shown in the island and
+    /// (if enabled) macOS's own banner is closed so it doesn't show twice.
     private func poll() {
-        guard AXIsProcessTrusted(),
+        guard !busy, AppSettings.shared.showNotifications, AXIsProcessTrusted(),
               let nc = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first
         else { return }
-        let notes = Self.readBanners(pid: nc.processIdentifier)
-        let fresh = notes.filter { !seen.contains($0.id) }
-        notes.forEach { seen.insert($0.id) }
-        if seen.count > 400 { seen = Set(notes.map(\.id)) }
-        // First look, or the Notification Center panel was opened (many at
-        // once): just remember them, don't replay history.
-        guard primed else { primed = true; return }
-        guard fresh.count <= 2, let note = fresh.last, AppSettings.shared.showNotifications,
-              note.app != "Dynamic Island" else { return }
-        withAnimation(.snappy) { latest = note }
-        onPeek?()
+        busy = true
+        let pid = nc.processIdentifier
+        let known = seen
+        let primed = self.primed
+        let hide = AppSettings.shared.hideSystemBanners
+        Background.run({ () -> UncheckedBox<[Note]> in
+            let found = Self.readBanners(pid: pid)
+            let fresh = found.filter { !known.contains($0.note.id) }
+            // Only close what we show (not a whole opened Notification Center).
+            if primed, hide, fresh.count <= 2 {
+                for f in fresh where f.note.app != "Dynamic Island" { Closer.shared.mark(f.note.id) }
+            }
+            // macOS ignores Close while the banner is still sliding in: keep
+            // asking for a few seconds until it's gone.
+            for f in found where Closer.shared.shouldClose(f.note.id) { f.close() }
+            return UncheckedBox(found.map(\.note))
+        }, then: { [weak self] box in
+            guard let self else { return }
+            self.busy = false
+            let notes = box.value
+            let fresh = notes.filter { !self.seen.contains($0.id) }
+            notes.forEach { self.seen.insert($0.id) }
+            if self.seen.count > 400 { self.seen = Set(notes.map(\.id)) }
+            // First look, or the Notification Center panel was opened (many at
+            // once): just remember them, don't replay history.
+            guard self.primed else { self.primed = true; return }
+            guard fresh.count <= 2, let note = fresh.last, note.app != "Dynamic Island" else { return }
+            withAnimation(.snappy) { self.latest = note }
+            self.onPeek?()
+        })
     }
 
     func open() {
@@ -63,18 +85,44 @@ final class NotificationsModule: IslandModule {
         }
     }
 
+    /// Banners we are hiding (touched only on the background queue).
+    final class Closer: @unchecked Sendable {
+        static let shared = Closer()
+        private var pending: [String: Date] = [:]
+        func mark(_ id: String) { pending[id] = Date() }
+        func shouldClose(_ id: String) -> Bool {
+            guard let t = pending[id] else { return false }
+            if Date().timeIntervalSince(t) > 4 { pending[id] = nil; return false }
+            return true
+        }
+    }
+
     // MARK: Reading banners (AXGroup with id=title/subtitle/body texts)
 
-    private static func readBanners(pid: pid_t) -> [Note] {
+    /// A banner plus a way to close macOS's copy of it.
+    struct Found {
+        let note: Note
+        let element: AXUIElement
+        func close() {
+            var names: CFArray?
+            AXUIElementCopyActionNames(element, &names)
+            if let close = (names as? [String])?.first(where: { $0.hasPrefix("Name:Close") }) {
+                AXUIElementPerformAction(element, close as CFString)
+            }
+        }
+    }
+
+    nonisolated private static func readBanners(pid: pid_t) -> [Found] {
         let app = AXUIElementCreateApplication(pid)
-        var out: [Note] = []
+        AXUIElementSetMessagingTimeout(app, axTimeout)
+        var out: [Found] = []
         for w in children(app, kAXWindowsAttribute) where string(w, kAXTitleAttribute) == "Notification Center" {
             collect(w, depth: 0, into: &out)
         }
         return out
     }
 
-    private static func collect(_ el: AXUIElement, depth: Int, into out: inout [Note]) {
+    nonisolated private static func collect(_ el: AXUIElement, depth: Int, into out: inout [Found]) {
         guard depth < 8 else { return }
         let kids = children(el, kAXChildrenAttribute)
         var title: String?, subtitle: String?, body: String?
@@ -91,14 +139,15 @@ final class NotificationsModule: IslandModule {
             let appName = desc.components(separatedBy: ", ").first ?? ""
             let ident = string(el, kAXIdentifierAttribute) ?? (desc + (body ?? ""))
             let url = appURL(named: appName)
-            out.append(Note(id: ident, app: appName, title: title, subtitle: subtitle, body: body,
-                            icon: url.map { NSWorkspace.shared.icon(forFile: $0.path) }, appURL: url))
+            let note = Note(id: ident, app: appName, title: title, subtitle: subtitle, body: body,
+                            icon: url.map { NSWorkspace.shared.icon(forFile: $0.path) }, appURL: url)
+            out.append(Found(note: note, element: el))
             return
         }
         for k in kids { collect(k, depth: depth + 1, into: &out) }
     }
 
-    private static func appURL(named name: String) -> URL? {
+    nonisolated private static func appURL(named name: String) -> URL? {
         if let running = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == name }),
            let url = running.bundleURL { return url }
         for dir in ["/Applications", "/System/Applications", "/System/Applications/Utilities",
@@ -109,13 +158,13 @@ final class NotificationsModule: IslandModule {
         return nil
     }
 
-    private static func children(_ el: AXUIElement, _ attr: String) -> [AXUIElement] {
+    nonisolated private static func children(_ el: AXUIElement, _ attr: String) -> [AXUIElement] {
         var v: CFTypeRef?
         AXUIElementCopyAttributeValue(el, attr as CFString, &v)
         return (v as? [AXUIElement]) ?? []
     }
 
-    private static func string(_ el: AXUIElement, _ attr: String) -> String? {
+    nonisolated private static func string(_ el: AXUIElement, _ attr: String) -> String? {
         var v: CFTypeRef?
         AXUIElementCopyAttributeValue(el, attr as CFString, &v)
         return v as? String

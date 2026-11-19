@@ -66,8 +66,18 @@ final class KeyboardBacklightModule: IslandModule {
         }
     }
 
+    @ObservationIgnored private var busy = false
+
     private func poll() {
-        guard let v = KeyboardBacklight.shared.level else { return }
+        guard !busy else { return }
+        busy = true
+        Background.run({ KeyboardBacklight.shared.level }, then: { [weak self] v in
+            self?.busy = false
+            if let v { self?.apply(v) }
+        })
+    }
+
+    private func apply(_ v: Float) {
         defer { last = v }
         guard let last, abs(v - last) > 0.015 else { return }
         withAnimation(.snappy(duration: 0.2)) { level = v }

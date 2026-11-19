@@ -38,9 +38,21 @@ final class PrivacyModule: IslandModule {
         }
     }
 
+    @ObservationIgnored private var busy = false
+
     private func poll() {
+        guard !busy else { return }
+        busy = true
+        // Camera state stays on main: CoreMediaIO and AVFoundation share
+        // one-time setup that must not race across threads (it's a fast read).
         let cam = Self.cameraInUse()
-        let mic = Self.micInUse()
+        Background.run({ Self.micInUse() }, then: { [weak self] mic in
+            self?.busy = false
+            self?.apply(cam: cam, mic: mic)
+        })
+    }
+
+    private func apply(cam: Bool, mic: Bool) {
         let before = showsDots
         if cam != cameraOn {
             withAnimation(.snappy) { cameraOn = cam }
@@ -55,14 +67,16 @@ final class PrivacyModule: IslandModule {
 
     private func announce(_ kind: Kind) {
         guard AppSettings.shared.showPrivacyDots else { return }
-        let app = Self.micApp()
-        announcement = (kind, app)
-        onPeek?()
+        Background.run({ Self.micApp() }, then: { [weak self] app in
+            guard let self else { return }
+            self.announcement = (kind, app)
+            self.onPeek?()
+        })
     }
 
     // MARK: Device state
 
-    static func micInUse() -> Bool {
+    nonisolated static func micInUse() -> Bool {
         var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
                                               mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var dev = AudioDeviceID(0)
@@ -78,7 +92,7 @@ final class PrivacyModule: IslandModule {
     }
 
     /// The app recording, when macOS reports it (macOS 14.4+ process objects).
-    static func micApp() -> String? {
+    nonisolated static func micApp() -> String? {
         for (pid, bid) in AudioActivityMonitor.processes(running: kAudioProcessPropertyIsRunningInput) {
             if let app = AudioActivityMonitor.owningApp(pid: pid, bundleID: bid),
                app.bundleIdentifier != Bundle.main.bundleIdentifier {

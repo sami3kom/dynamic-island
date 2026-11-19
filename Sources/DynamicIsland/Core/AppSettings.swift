@@ -103,6 +103,11 @@ final class AppSettings {
         didSet { defaults.set(smartPageOrder, forKey: Keys.smartPageOrder) }
     }
 
+    /// Close macOS's own notification banner when the island shows it.
+    var hideSystemBanners: Bool {
+        didSet { defaults.set(hideSystemBanners, forKey: Keys.hideSystemBanners) }
+    }
+
     // Extras
     /// Trackpad ticks when cards land, sliders hit an end, timers finish.
     var haptics: Bool {
@@ -157,6 +162,7 @@ final class AppSettings {
 
     private enum Keys {
         static let style = "style"
+        static let hideSystemBanners = "hideSystemBanners"
         static let pageOrder = "pageOrder"
         static let hiddenPages = "hiddenPages"
         static let smartPageOrder = "smartPageOrder"
@@ -193,6 +199,7 @@ final class AppSettings {
     private init() {
         defaults.register(defaults: [
             Keys.style: IslandStylePreference.auto.rawValue,
+            Keys.hideSystemBanners: true,
             Keys.pageOrder: AppSettings.defaultPageOrder,
             Keys.hiddenPages: [String](),
             Keys.smartPageOrder: true,
@@ -239,6 +246,7 @@ final class AppSettings {
         pageOrder = saved + AppSettings.defaultPageOrder.filter { !saved.contains($0) }
         hiddenPages = defaults.stringArray(forKey: Keys.hiddenPages) ?? []
         smartPageOrder = defaults.bool(forKey: Keys.smartPageOrder)
+        hideSystemBanners = defaults.bool(forKey: Keys.hideSystemBanners)
         display = IslandDisplayChoice(rawValue: defaults.string(forKey: Keys.display) ?? "") ?? .notch
         hideInFullScreen = defaults.bool(forKey: Keys.hideInFullScreen)
         hudInFullScreen = defaults.bool(forKey: Keys.hudInFullScreen)

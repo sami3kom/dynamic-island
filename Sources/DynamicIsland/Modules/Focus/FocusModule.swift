@@ -30,20 +30,28 @@ final class FocusModule: IslandModule {
         }
     }
 
+    @ObservationIgnored private var busy = false
+
     private func poll() {
-        guard AXIsProcessTrusted() else { return }
-        let (on, label) = Self.read()
-        defer { primed = true }
-        guard on != isOn || (on && label != name) else { return }
-        isOn = on
-        name = label
-        if primed, AppSettings.shared.showFocus { onPeek?() }
+        guard !busy, AXIsProcessTrusted() else { return }
+        busy = true
+        Background.run({ Self.read() }, then: { [weak self] result in
+            guard let self else { return }
+            self.busy = false
+            let (on, label) = result
+            defer { self.primed = true }
+            guard on != self.isOn || (on && label != self.name) else { return }
+            self.isOn = on
+            self.name = label
+            if self.primed, AppSettings.shared.showFocus { self.onPeek?() }
+        })
     }
 
     /// Focus menu-bar item of Control Center: present = a Focus is on.
-    private static func read() -> (Bool, String?) {
+    nonisolated private static func read() -> (Bool, String?) {
         guard let cc = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.controlcenter").first else { return (false, nil) }
         let app = AXUIElementCreateApplication(cc.processIdentifier)
+        AXUIElementSetMessagingTimeout(app, axTimeout)
         var bar: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, "AXExtrasMenuBar" as CFString, &bar) == .success,
               let barEl = bar else { return (false, nil) }

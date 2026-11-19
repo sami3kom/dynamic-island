@@ -123,6 +123,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(debugDownloads(_:)),
                            name: .init("dynamicisland.debug.downloads"), object: nil,
                            suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugHang(_:)),
+                           name: .init("dynamicisland.debug.hang"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
         center.addObserver(self, selector: #selector(debugMenu),
                            name: .init("dynamicisland.debug.menu"), object: nil,
                            suspensionBehavior: .deliverImmediately)
@@ -183,6 +186,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let close = Timer(timeInterval: 2.5, repeats: false) { _ in menu.cancelTracking() }
         RunLoop.main.add(close, forMode: .common)
         menu.popUp(positioning: nil, at: NSPoint(x: screen.frame.midX - 60, y: screen.frame.maxY - 40), in: nil)
+    }
+    /// Simulates a frozen island (main thread blocked) to test the key safety net.
+    @objc private func debugHang(_ note: Notification) {
+        Thread.sleep(forTimeInterval: Double(note.object as? String ?? "3") ?? 3)
     }
     @objc private func debugMirrorBig() {
         withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mirror.isLarge.toggle() }

@@ -74,6 +74,11 @@ final class SystemHUDModule: IslandModule {
         }
 
         interceptor.onAction = { [weak self] action in self?.perform(action) }
+        // Main-thread heartbeat for the key tap's safety net.
+        heartbeatTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.interceptor.heartbeat = Date() }
+        }
+        RunLoop.main.add(heartbeatTimer!, forMode: .common)
         output.onDeviceChange = { [weak self] in self?.syncInterceptorFlags() }
         AppSettings.onReplaceSystemHUDChange = { [weak self] on in self?.applyReplaceSetting(on) }
         applyReplaceSetting(settings.replaceSystemHUD)
@@ -82,6 +87,7 @@ final class SystemHUDModule: IslandModule {
     // MARK: Replacing macOS's HUD
 
     @ObservationIgnored private let interceptor = SystemKeyInterceptor()
+    @ObservationIgnored private var heartbeatTimer: Timer?
     @ObservationIgnored private var permissionPoll: Timer?
     /// True when macOS's own HUD is actually suppressed — only then do we show
     /// ours for level changes (otherwise you'd see two).

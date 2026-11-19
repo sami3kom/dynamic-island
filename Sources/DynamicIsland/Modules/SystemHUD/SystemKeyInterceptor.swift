@@ -46,6 +46,12 @@ final class SystemKeyInterceptor: @unchecked Sendable {
     private var runLoop: CFRunLoop?
     private var thread: Thread?
     private var swallowed = Set<Int>()
+    /// Last time the main thread proved it is alive (set from main).
+    private var _heartbeat = Date()
+    var heartbeat: Date {
+        get { lock.withLock { _heartbeat } }
+        set { lock.withLock { _heartbeat = newValue } }
+    }
 
     var isRunning: Bool { lock.withLock { tap != nil } }
 
@@ -136,6 +142,9 @@ final class SystemKeyInterceptor: @unchecked Sendable {
 
         let f = flags
         guard f.enabled else { return pass }
+        // Island not responding? Let macOS handle the key (its own HUD shows),
+        // so volume / brightness never go dead.
+        guard Date().timeIntervalSince(heartbeat) < 1.0 else { return pass }
         let fine = ns.modifierFlags.contains(.shift) && ns.modifierFlags.contains(.option)
         let action: Action
         switch code {

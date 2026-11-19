@@ -53,7 +53,7 @@ final class AudioActivityMonitor {
 
     /// Map an audio process (often a helper, e.g. "com.google.Chrome.helper")
     /// to the user-facing app.
-    static func owningApp(pid: pid_t, bundleID: String) -> NSRunningApplication? {
+    nonisolated static func owningApp(pid: pid_t, bundleID: String) -> NSRunningApplication? {
         if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular {
             return app
         }
@@ -72,7 +72,7 @@ final class AudioActivityMonitor {
     }
 
     /// Audio processes currently doing input (microphone) or output.
-    static func processes(running selector: AudioObjectPropertySelector) -> [(pid_t, String)] {
+    nonisolated static func processes(running selector: AudioObjectPropertySelector) -> [(pid_t, String)] {
         var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList,
                                               mScope: kAudioObjectPropertyScopeGlobal,
                                               mElement: kAudioObjectPropertyElementMain)
@@ -94,7 +94,7 @@ final class AudioActivityMonitor {
         }
     }
 
-    private static func read<T>(_ obj: AudioObjectID, _ sel: AudioObjectPropertySelector, _ value: inout T) -> Bool {
+    nonisolated private static func read<T>(_ obj: AudioObjectID, _ sel: AudioObjectPropertySelector, _ value: inout T) -> Bool {
         var addr = AudioObjectPropertyAddress(mSelector: sel,
                                               mScope: kAudioObjectPropertyScopeGlobal,
                                               mElement: kAudioObjectPropertyElementMain)

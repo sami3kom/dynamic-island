@@ -12,7 +12,9 @@ final class MirrorModule: IslandModule {
     let priority = 5
     var isActive: Bool { false }
     var pageTitle: String? { "Mirror" }
-    var isAvailableAsPage: Bool { AVCaptureDevice.default(for: .video) != nil }
+    var isAvailableAsPage: Bool { hasCamera }
+    /// Checked once at launch, on main (not on every render).
+    private let hasCamera = AVCaptureDevice.default(for: .video) != nil
 
     @ObservationIgnored var onActiveChange: (() -> Void)?
     @ObservationIgnored var onPeek: (() -> Void)?

@@ -48,7 +48,9 @@ enum WindowFocuser {
         }
 
         if AXIsProcessTrusted() {
-            axToggle(app, title: needle, isFront: isFront)
+            // Off the main thread: a busy player can't freeze the island.
+            let box = UncheckedBox(app)
+            queue.async { axToggle(box.value, title: needle, isFront: isFront) }
         } else {
             appLevelToggle(app, isFront: isFront)
         }
@@ -69,6 +71,7 @@ enum WindowFocuser {
 
     private static func axToggle(_ app: NSRunningApplication, title: String, isFront: Bool) {
         let axApp = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(axApp, 1.0)
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &value) == .success,
               let windows = value as? [AXUIElement], !windows.isEmpty else {
