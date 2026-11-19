@@ -9,16 +9,49 @@ import SwiftUI
 //
 // Hierarchy comes from weight and opacity, never from separators.
 
+/// One typographic and tonal scale for every card and banner.
 enum IslandType {
+    // Fonts
     static let title = Font.system(size: 13, weight: .semibold)
     static let subtitle = Font.system(size: 11, weight: .medium)
     static let slimTitle = Font.system(size: 12, weight: .semibold)
     static let value = Font.system(size: 12, weight: .semibold).monospacedDigit()
-    static let secondary = Color.white.opacity(0.58)
+    static let caption = Font.system(size: 10, weight: .medium)
+    static let footnote = Font.system(size: 11, weight: .medium)
+    static let body = Font.system(size: 12, weight: .medium)
+    static let rowIcon = Font.system(size: 12, weight: .semibold)
+    // Tones (white on black). Nothing readable goes below `tertiary`.
+    static let primary = Color.white.opacity(0.95)
+    static let secondary = Color.white.opacity(0.6)
+    static let tertiary = Color.white.opacity(0.45)
+    static let track = Color.white.opacity(0.16)
+    static let fill = Color.white.opacity(0.08)
+    static let fillHover = Color.white.opacity(0.14)
+}
+
+/// VoiceOver names for icon-only controls (derived from their SF Symbol).
+enum SymbolLabel {
+    static func `for`(_ symbol: String) -> String {
+        switch symbol {
+        case "backward.fill": "Previous"
+        case "forward.fill": "Next"
+        case "play.fill": "Play"
+        case "pause.fill": "Pause"
+        case "shuffle": "Shuffle"
+        case "repeat", "repeat.1": "Repeat"
+        case "xmark", "xmark.circle.fill": "Cancel"
+        case "plus": "Add a minute"
+        case "speaker.slash.fill": "Unmute"
+        case "speaker.wave.2.fill", "speaker.fill": "Mute"
+        case "sun.max.fill", "sun.min.fill": "Brightness"
+        default: symbol.replacingOccurrences(of: ".", with: " ")
+        }
+    }
 }
 
 /// One line: icon, optional title, flexible middle (e.g. a level bar), value.
 struct SlimBanner<Middle: View>: View {
+    /// Text values (app names, Focus names) truncate; numbers never do.
     let symbol: String
     var tint: Color = .white
     var title: String?
@@ -38,18 +71,21 @@ struct SlimBanner<Middle: View>: View {
                     .font(IslandType.slimTitle)
                     .foregroundStyle(tint)
                     .lineLimit(1)
-                    .fixedSize()
+                    .layoutPriority(1)
                     .contentTransition(.opacity)
             }
             middle()
                 .frame(maxWidth: .infinity)
             if let value {
+                let numeric = value.allSatisfy { $0.isNumber || $0 == "%" }
                 Text(value)
                     .font(IslandType.value)
                     .foregroundStyle(valueTint)
                     .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                     .frame(minWidth: 26, alignment: .trailing)
-                    .fixedSize()
+                    .fixedSize(horizontal: numeric, vertical: false)
             }
         }
         .frame(maxHeight: .infinity)
@@ -109,7 +145,7 @@ struct LevelBar: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.16))
+                Capsule().fill(IslandType.track)
                 Capsule().fill(tint.opacity(dimmed ? 0.35 : 0.95))
                     .frame(width: max(geo.size.height, geo.size.width * min(max(value, 0), 1)))
                     .opacity(value <= 0 ? 0 : 1)

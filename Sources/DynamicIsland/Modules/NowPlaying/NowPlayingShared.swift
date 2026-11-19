@@ -18,7 +18,7 @@ struct ArtworkView: View {
                 Color.white.opacity(0.12)
                 Image(systemName: "music.note")
                     .font(.system(size: size * 0.45, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(IslandType.secondary)
             }
         }
         .frame(width: size, height: size)
@@ -39,7 +39,7 @@ struct EqualizerView: View {
     var body: some View {
         let barWidth = max(2, height * 0.2)
         let spacing = max(1.5, height * 0.12)
-        EqualizerLayerView(isPlaying: isPlaying, color: NSColor(color), barCount: barCount,
+        EqualizerLayerView(isPlaying: isPlaying && !Motion.reduce, color: NSColor(color), barCount: barCount,
                            barWidth: barWidth, spacing: spacing, height: height)
             .frame(width: CGFloat(barCount) * barWidth + CGFloat(barCount - 1) * spacing, height: height)
             .accessibilityHidden(true)
@@ -143,7 +143,7 @@ struct MarqueeText: View {
 
     var body: some View {
         let overflow = textWidth > boxWidth + 1
-        TimelineView(.animation(paused: !overflow)) { ctx in
+        TimelineView(.animation(paused: !overflow || Motion.reduce)) { ctx in
             let cycle = textWidth + gap
             let period = Double(cycle / speed) + pauseAtStart
             let phase = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: max(period, 0.1))

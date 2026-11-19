@@ -87,7 +87,7 @@ struct HUDExpanded: View {
             if let name = hud.output.current?.name {
                 Label(name, systemImage: hud.output.current?.symbol ?? "speaker.fill")
                     .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.4))
+                    .foregroundStyle(IslandType.tertiary)
                     .lineLimit(1)
                     .padding(.top, 4)
             }
@@ -156,5 +156,12 @@ private struct HUDSliderRow: View {
                 .frame(width: 26, alignment: .trailing)
         }
         .animation(.snappy(duration: 0.2), value: Int(shown * 100))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(symbol.hasPrefix("sun") ? "Brightness" : "Volume")
+        .accessibilityValue("\(Int(shown * 100)) percent")
+        .accessibilityAdjustableAction { dir in
+            guard enabled else { return }
+            onChange(min(max(value + (dir == .increment ? 0.0625 : -0.0625), 0), 1))
+        }
     }
 }

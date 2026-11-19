@@ -23,6 +23,7 @@ final class NotificationsModule: IslandModule {
     let priority = 0
     var isActive: Bool { false }
     var isTransient: Bool { true }
+    var cardTitle: String? { "Notification" }
     var peekDuration: TimeInterval? { 4.5 }
 
     private(set) var latest: Note?
@@ -33,6 +34,8 @@ final class NotificationsModule: IslandModule {
     @ObservationIgnored private var seen = Set<String>()
     @ObservationIgnored private var primed = false
     @ObservationIgnored private var busy = false
+    /// Asked before hiding macOS's banner: can the island show one right now?
+    @ObservationIgnored var canShow: (() -> Bool)?
 
     /// Event-driven: an Accessibility observer on Notification Center wakes
     /// us when a banner appears; then we check quickly for a few seconds
@@ -99,13 +102,15 @@ final class NotificationsModule: IslandModule {
         let pid = nc.processIdentifier
         let known = seen
         let primed = self.primed
-        let hide = AppSettings.shared.hideSystemBanners
+        // Hide macOS's copy ONLY when the island will really show it.
+        let hide = AppSettings.shared.hideSystemBanners && (canShow?() ?? true)
         Background.run({ () -> UncheckedBox<[Note]> in
             let found = Self.readBanners(pid: pid)
             let fresh = found.filter { !known.contains($0.note.id) }
-            // Only close what we show (not a whole opened Notification Center).
-            if primed, hide, fresh.count <= 2 {
-                for f in fresh where f.note.app != "Dynamic Island" { Closer.shared.mark(f.note.id) }
+            // Only the one banner the island is about to show; never when
+            // several arrive at once or the Notification Center panel is open.
+            if primed, hide, fresh.count == 1, let f = fresh.first, f.isBanner, f.note.app != "Dynamic Island" {
+                Closer.shared.mark(f.note.id)
             }
             // macOS ignores Close while the banner is still sliding in: keep
             // asking for a few seconds until it's gone.
@@ -121,7 +126,7 @@ final class NotificationsModule: IslandModule {
             // First look, or the Notification Center panel was opened (many at
             // once): just remember them, don't replay history.
             guard self.primed else { self.primed = true; return }
-            guard fresh.count <= 2, let note = fresh.last, note.app != "Dynamic Island" else { return }
+            guard fresh.count == 1, let note = fresh.first, note.app != "Dynamic Island" else { return }
             withAnimation(.snappy) { self.latest = note }
             self.onPeek?()
         })
@@ -152,6 +157,8 @@ final class NotificationsModule: IslandModule {
     struct Found {
         let note: Note
         let element: AXUIElement
+        /// A transient banner (not an item inside the open Notification Center panel).
+        let isBanner: Bool
         func close() {
             var names: CFArray?
             AXUIElementCopyActionNames(element, &names)
@@ -166,12 +173,16 @@ final class NotificationsModule: IslandModule {
         AXUIElementSetMessagingTimeout(app, axTimeout)
         var out: [Found] = []
         for w in children(app, kAXWindowsAttribute) where string(w, kAXTitleAttribute) == "Notification Center" {
-            collect(w, depth: 0, into: &out)
+            // A banner window holds one notification; the open panel lists many.
+            var items: [Found] = []
+            collect(w, depth: 0, banner: true, into: &items)
+            let single = items.count == 1
+            out += items.map { Found(note: $0.note, element: $0.element, isBanner: single) }
         }
         return out
     }
 
-    nonisolated private static func collect(_ el: AXUIElement, depth: Int, into out: inout [Found]) {
+    nonisolated private static func collect(_ el: AXUIElement, depth: Int, banner: Bool, into out: inout [Found]) {
         guard depth < 8 else { return }
         let kids = children(el, kAXChildrenAttribute)
         var title: String?, subtitle: String?, body: String?
@@ -186,14 +197,14 @@ final class NotificationsModule: IslandModule {
         if let title {
             let desc = string(el, kAXDescriptionAttribute) ?? ""
             let appName = desc.components(separatedBy: ", ").first ?? ""
-            let ident = string(el, kAXIdentifierAttribute) ?? (desc + (body ?? ""))
+            let ident = (string(el, kAXIdentifierAttribute) ?? "") + "|" + desc + "|" + (body ?? "")
             let url = appURL(named: appName)
             let note = Note(id: ident, app: appName, title: title, subtitle: subtitle, body: body,
                             icon: url.map { NSWorkspace.shared.icon(forFile: $0.path) }, appURL: url)
-            out.append(Found(note: note, element: el))
+            out.append(Found(note: note, element: el, isBanner: banner))
             return
         }
-        for k in kids { collect(k, depth: depth + 1, into: &out) }
+        for k in kids { collect(k, depth: depth + 1, banner: banner, into: &out) }
     }
 
     nonisolated private static func appURL(named name: String) -> URL? {
@@ -246,7 +257,7 @@ private struct NotificationBanner: View {
         } accessory: {
             Text("now")
                 .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.white.opacity(0.4))
+                .foregroundStyle(IslandType.tertiary)
         }
     }
 }
@@ -262,11 +273,11 @@ private struct NotificationCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(n.app.uppercased())
                             .font(.system(size: 9.5, weight: .bold)).tracking(0.5)
-                            .foregroundStyle(.white.opacity(0.4))
+                            .foregroundStyle(IslandType.tertiary)
                         Text(n.title).font(.system(size: 13, weight: .semibold)).lineLimit(2)
-                        if let s = n.subtitle { Text(s).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.7)) }
+                        if let s = n.subtitle { Text(s).font(IslandType.body).foregroundStyle(IslandType.secondary).lineLimit(2) }
                         if let b = n.body {
-                            Text(b).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).lineLimit(5)
+                            Text(b).font(.system(size: 12)).foregroundStyle(IslandType.secondary).lineLimit(4)
                         }
                     }
                     Spacer(minLength: 0)

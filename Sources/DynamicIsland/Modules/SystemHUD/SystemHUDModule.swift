@@ -23,6 +23,7 @@ final class SystemHUDModule: IslandModule {
     private(set) var kind: Kind = .volume
     var isActive: Bool { false }
     var isTransient: Bool { true }
+    var cardTitle: String? { "Sound & Display" }
     var peekStyle: PeekStyle { if case .route = kind { return .rich }; return .slim }
     var peekDuration: TimeInterval? { if case .route = kind { return nil }; return Self.visibleFor }
     /// The device being announced. Separate from `kind` so a volume or

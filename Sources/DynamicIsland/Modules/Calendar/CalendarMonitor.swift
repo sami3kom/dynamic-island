@@ -53,12 +53,21 @@ final class CalendarMonitor {
         NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reload() }
         }
+        // New day, new time zone, clock set, or back from sleep: reload.
+        for name in [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange, .NSSystemClockDidChange] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.reload() }
+            }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reload() }
+        }
         // Align ticks to the half-minute so "in 5 min" flips on time.
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.now = Date()
-                if !Calendar.current.isDate(self.now, inSameDayAs: self.today.first?.start ?? self.now) { self.reload() }
+                if Calendar.current.startOfDay(for: self.now) != self.loadedDay { self.reload() }
                 self.onUpdate?()
             }
         }
@@ -87,8 +96,14 @@ final class CalendarMonitor {
         }
     }
 
+    /// Day the lists were loaded for (reload when it changes).
+    private var loadedDay = Date.distantPast
+
     func reload() {
         now = Date()
+        loadedDay = Calendar.current.startOfDay(for: now)
+        // Access granted later in System Settings is picked up here.
+        if access != .granted, EKEventStore.authorizationStatus(for: .event) == .fullAccess { access = .granted }
         guard access == .granted else {
             today = []
             tomorrow = []

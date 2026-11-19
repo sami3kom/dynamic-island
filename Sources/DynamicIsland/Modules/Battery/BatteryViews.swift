@@ -32,7 +32,7 @@ struct BatteryGlyph: View {
                         .shadow(color: .black.opacity(0.5), radius: 1)
                         .frame(maxWidth: .infinity)
                         .scaleEffect(pulse ? 1.12 : 0.92)
-                        .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: pulse)
+                        .animation(Motion.reduce ? nil : .easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: pulse)
                         .onAppear { pulse = true }
                 }
             }
@@ -76,7 +76,7 @@ private struct Look {
         case .onHold: "On Hold"
         case .unplugged: "On Battery"
         case .charged: "Charged"
-        case .lowPower(let on): on ? "Low Power" : "Power Mode"
+        case .lowPower(let on): on ? "Low Power Mode" : "Low Power Off"
         case .low: "Low Battery"
         }
     }
@@ -211,7 +211,7 @@ private struct AccessoryRow: View {
         HStack(spacing: 10) {
             Image(systemName: item.symbol)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(IslandType.secondary)
                 .frame(width: 20)
             Text(item.name)
                 .font(.system(size: 12, weight: .medium))

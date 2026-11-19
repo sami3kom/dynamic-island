@@ -30,7 +30,7 @@ DIST="dist"
 APP="$DIST/$APP_NAME.app"
 
 echo "› Building release binary"
-swift build -c release --arch arm64 2>&1 | grep -E "error|warning: |Compiling|Build complete" || true
+swift build -c release --arch arm64      # set -e: a failed build stops here (never ships an old binary)
 BIN=".build/arm64-apple-macosx/release/$EXEC"
 [[ -x "$BIN" ]] || BIN=".build/release/$EXEC"
 [[ -x "$BIN" ]] || { echo "Build failed"; exit 1; }
@@ -87,7 +87,7 @@ if [[ "${1:-}" == "--install" ]]; then
     DEST="$PWD/Launchable"
     mkdir -p "$DEST"
     # Quit a running copy first (it exits cleanly on SIGTERM).
-    pkill -TERM -x "$EXEC" 2>/dev/null && sleep 1 || true
+    pkill -TERM -f "$APP_NAME.app/Contents/MacOS/$EXEC" 2>/dev/null && sleep 1 || true
     rm -rf "$DEST/$APP_NAME.app"
     cp -R "$APP" "$DEST/"
     # One copy only: drop the older ~/Applications install if it is ours.

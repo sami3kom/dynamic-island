@@ -30,7 +30,7 @@ final class DemoModule: IslandModule {
                     .frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Demo Track").font(.system(size: 14, weight: .semibold))
-                    Text("Skeleton Artist").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                    Text("Skeleton Artist").font(.system(size: 12)).foregroundStyle(IslandType.secondary)
                     Capsule().fill(.white.opacity(0.2))
                         .overlay(alignment: .leading) {
                             Capsule().fill(.white).frame(width: 90)

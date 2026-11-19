@@ -68,15 +68,20 @@ final class LyricsProvider {
     }
 
     /// "[01:23.45] text" lines.
+    /// "[01:23.45] text", also "[00:12][00:24] text" (one line, several times).
     static func parse(_ lrc: String) -> [Line] {
-        lrc.split(separator: "\n").compactMap { raw in
-            let s = String(raw)
-            guard s.hasPrefix("["), let close = s.firstIndex(of: "]") else { return nil }
-            let stamp = s[s.index(after: s.startIndex)..<close].split(separator: ":")
-            guard stamp.count == 2, let m = Double(stamp[0]), let sec = Double(stamp[1]) else { return nil }
-            return Line(time: m * 60 + sec, text: String(s[s.index(after: close)...]))
+        var out: [Line] = []
+        for raw in lrc.split(separator: "\n") {
+            var rest = Substring(raw)
+            var times: [TimeInterval] = []
+            while rest.hasPrefix("["), let close = rest.firstIndex(of: "]") {
+                let stamp = rest[rest.index(after: rest.startIndex)..<close].split(separator: ":")
+                if stamp.count == 2, let m = Double(stamp[0]), let sec = Double(stamp[1]) { times.append(m * 60 + sec) }
+                rest = rest[rest.index(after: close)...]
+            }
+            out += times.map { Line(time: $0, text: String(rest)) }
         }
-        .sorted { $0.time < $1.time }
+        return out.sorted { $0.time < $1.time }
     }
 }
 

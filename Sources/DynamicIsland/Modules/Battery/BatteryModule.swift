@@ -86,7 +86,7 @@ final class BatteryModule: IslandModule {
         }
         // Low battery: crossed a threshold while on battery
         if !new.isPluggedIn, settings.batteryLowAlerts,
-           let t = Self.thresholds.first(where: { old.percent > $0 && new.percent <= $0 }) {
+           let t = Self.thresholds.last(where: { old.percent > $0 && new.percent <= $0 }) {
             post(.low(t))
             return
         }

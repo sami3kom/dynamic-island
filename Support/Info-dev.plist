@@ -14,7 +14,19 @@
     <string>Dynamic Island shows your next meeting, a countdown and a Join button in the notch.</string>
     <key>NSCameraUsageDescription</key>
     <string>The Mirror card shows your camera so you can check yourself before a call. Nothing is recorded or sent anywhere.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>Dynamic Island shows download progress in the notch. It only looks at file names and sizes.</string>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>Files you keep on the Shelf can live on your Desktop.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>Files you keep on the Shelf can live in Documents.</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Made with care for the notch.</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Dynamic Island brings the browser tab that is playing media to the front when you click it.</string>
+    <string>Dynamic Island controls Spotify and Music (play, pause, shuffle, repeat) and brings the window or browser tab that is playing to the front when you click it.</string>
 </dict>
 </plist>

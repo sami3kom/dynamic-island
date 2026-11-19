@@ -66,10 +66,10 @@ private struct MirrorCard: View {
             case .authorized:
                 CameraPreview(session: camera.session)
                     .aspectRatio(16 / 9, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: module.isLarge ? 18 : 14, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))   // concentric with the island
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { module.isLarge.toggle() }
+                        withAnimation(Motion.resize) { module.isLarge.toggle() }
                         Haptics.tick()
                     }
                     .help(module.isLarge ? "Click to make it smaller" : "Click to make it bigger")
@@ -99,10 +99,10 @@ private struct MirrorCard: View {
         VStack(spacing: 8) {
             Image(systemName: "camera")
                 .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(IslandType.secondary)
             Text(text)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(IslandType.secondary)
             Button(button, action: action)
                 .buttonStyle(.plain)
                 .font(.system(size: 11.5, weight: .semibold))

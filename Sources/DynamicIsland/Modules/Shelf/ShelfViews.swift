@@ -81,7 +81,7 @@ private struct DropTargets: View {
                 .frame(height: 30)   // same height for both icons → titles line up
             VStack(spacing: 1) {
                 Text(title).font(.system(size: 12.5, weight: .semibold))
-                Text(subtitle).font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.5))
+                Text(subtitle).font(.system(size: 10.5)).foregroundStyle(IslandType.secondary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -118,7 +118,7 @@ private struct ShelfCard: View {
                 HStack(alignment: .center) {
                     Text(shelf.items.count == 1 ? "1 file" : "\(shelf.items.count) files")
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(IslandType.secondary)
                         .contentTransition(.numericText())
                     Spacer()
                     TextAction(title: "AirDrop All") { shelf.airDrop(shelf.items.map(\.url)) }
@@ -141,7 +141,7 @@ private struct ShelfCard: View {
                 .frame(height: 84)
                 Text("Drag a file out to use it. Click to open.")
                     .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.35))
+                    .foregroundStyle(IslandType.tertiary)
             }
         }
         .padding(.top, 2)
@@ -153,10 +153,10 @@ private struct EmptyShelf: View {
         VStack(spacing: 6) {
             Image(systemName: "tray.and.arrow.down")
                 .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(IslandType.secondary)
             Text("Drag files onto the notch to keep them here")
                 .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(IslandType.secondary)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 76)

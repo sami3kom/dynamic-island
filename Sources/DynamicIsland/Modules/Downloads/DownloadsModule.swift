@@ -125,7 +125,7 @@ private struct DownloadRing: View {
                 .trim(from: 0, to: fraction ?? 0.28)
                 .stroke(Color.blue, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 .rotationEffect(.degrees(fraction == nil ? (spin ? 270 : -90) : -90))
-                .animation(fraction == nil ? .linear(duration: 1).repeatForever(autoreverses: false) : .snappy, value: spin)
+                .animation(fraction == nil && !Motion.reduce ? .linear(duration: 1).repeatForever(autoreverses: false) : .snappy, value: spin)
                 .animation(.snappy, value: fraction)
             Image(systemName: "arrow.down")
                 .font(.system(size: 7, weight: .heavy))

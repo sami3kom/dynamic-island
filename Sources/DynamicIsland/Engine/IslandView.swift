@@ -141,7 +141,7 @@ struct IslandView: View {
                 ZStack {
                     Color.clear
                     if m.style == .notch {
-                        PageHeader(title: current?.pageTitle, pages: options.map(\.id),
+                        PageHeader(title: current?.cardTitle, pages: options.map(\.id),
                                    selectedID: current?.id, notchWidth: m.core.width) {
                             controller.selectModule($0)
                         }
@@ -151,7 +151,7 @@ struct IslandView: View {
 
                 VStack(spacing: 10) {
                     if m.style != .notch {
-                        PageHeader(title: current?.pageTitle, pages: options.map(\.id),
+                        PageHeader(title: current?.cardTitle, pages: options.map(\.id),
                                    selectedID: current?.id, notchWidth: 0) {
                             controller.selectModule($0)
                         }
@@ -161,7 +161,7 @@ struct IslandView: View {
                         .id(current?.id ?? "none")
                         .transition(.asymmetric(
                             insertion: .offset(x: fwd ? 44 : -44).combined(with: .opacity).animation(Motion.page),
-                            removal: .offset(x: fwd ? -44 : 44).combined(with: .opacity).animation(Motion.contentOut)))
+                            removal: .offset(x: fwd ? -44 : 44).combined(with: .opacity).animation(Motion.page)))
                 }
                 .frame(width: controller.expandedWidth - m.expandedPadding * 2)
                 // Drag-to-page: the card rides the fingers and fades a little.
@@ -239,7 +239,7 @@ private struct PageHeader: View {
                 if let title {
                     Text(title)
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.92))
+                        .foregroundStyle(IslandType.primary)
                         .lineLimit(1)
                         .id(title)
                         .transition(.asymmetric(insertion: .offset(y: 6).combined(with: .opacity),
@@ -271,15 +271,20 @@ private struct PageDots: View {
     @State private var hover = false
 
     var body: some View {
-        HStack(spacing: 5) {
-            ForEach(pages, id: \.self) { id in
+        HStack(spacing: 0) {
+            ForEach(Array(pages.enumerated()), id: \.element) { i, id in
                 let on = id == selectedID
                 Capsule()
                     .fill(.white.opacity(on ? 0.95 : (hover ? 0.45 : 0.28)))
                     .frame(width: on ? 14 : 5, height: 5)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 2.5)        // same look, bigger target
+                    .padding(.vertical, 7)
                     .contentShape(Rectangle())
                     .onTapGesture { onSelect(id) }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Card \(i + 1) of \(pages.count)")
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAction { onSelect(id) }
             }
         }
         .animation(Motion.page, value: selectedID)
@@ -290,14 +295,12 @@ private struct PageDots: View {
 /// Shown when expanded with no active module.
 private struct PlaceholderExpanded: View {
     var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 18, weight: .semibold))
+        VStack(spacing: 3) {
             Text("Nothing running")
-                .font(.system(size: 13, weight: .semibold))
-            Text("Play something to see Now Playing")
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.55))
+                .font(IslandType.title)
+            Text("Music, timers and meetings appear here")
+                .font(IslandType.footnote)
+                .foregroundStyle(IslandType.secondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)

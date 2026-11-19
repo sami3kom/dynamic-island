@@ -71,7 +71,7 @@ struct CalendarCompactTrailing: View {
                     if m.joinURL != nil {
                         Image(systemName: "video.fill")
                             .font(.system(size: h * 0.34, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.6))
+                            .foregroundStyle(IslandType.secondary)
                     }
                     Text(CalendarFormat.short(m, now: now))
                         .font(.system(size: h * 0.4, weight: .semibold).monospacedDigit())
@@ -224,9 +224,9 @@ struct CalendarExpanded: View {
         Group {
             switch mon.access {
             case .denied:
-                AccessPrompt { mon.openPrivacySettings() }
+                AccessPrompt(text: "Calendar access is off", button: "Open Settings") { mon.openPrivacySettings() }
             case .unknown:
-                AccessPrompt { Task { await mon.requestAccess() } }
+                AccessPrompt(text: "See your next meeting here", button: "Allow Access") { Task { await mon.requestAccess() } }
             case .granted:
                 let tomorrowDate = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
                 HStack(alignment: .top, spacing: 14) {
@@ -272,7 +272,7 @@ private struct DayColumn: View {
             if events.isEmpty {
                 Text("No events")
                     .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.4))
+                    .foregroundStyle(IslandType.tertiary)
             } else {
                 ForEach(events.prefix(maxShown)) { m in
                     EventRow(meeting: m, now: now, isNext: m.id == highlightID) { onJoin(m) }
@@ -280,7 +280,7 @@ private struct DayColumn: View {
                 if events.count > maxShown {
                     Text("\(events.count - maxShown) more")
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(IslandType.tertiary)
                         .padding(.leading, 9)
                 }
             }
@@ -327,22 +327,26 @@ private struct EventRow: View {
     }
 }
 
+/// Same quiet prompt style as Mirror's.
 private struct AccessPrompt: View {
+    let text: String
+    let button: String
     let action: () -> Void
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "calendar.badge.exclamationmark")
-                .font(.system(size: 18))
-                .foregroundStyle(.orange)
-            Text("Allow Calendar access to see your next meeting here.")
-                .font(.system(size: 11.5))
-                .foregroundStyle(.white.opacity(0.7))
-            Spacer()
-            Button("Allow…", action: action)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+        VStack(spacing: 8) {
+            Image(systemName: "calendar")
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(IslandType.secondary)
+            Text(text)
+                .font(IslandType.body)
+                .foregroundStyle(IslandType.secondary)
+            Button(button, action: action)
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5, weight: .semibold))
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(Capsule().fill(IslandType.fillHover))
         }
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.06)))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
     }
 }

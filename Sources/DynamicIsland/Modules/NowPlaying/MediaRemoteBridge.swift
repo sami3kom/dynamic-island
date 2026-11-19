@@ -81,11 +81,13 @@ final class MediaRemoteBridge {
 
         out.fileHandleForReading.readabilityHandler = { [weak self] fh in
             let chunk = fh.availableData
-            guard !chunk.isEmpty else { return }
+            // End of file: stop reading (an EOF handle would fire forever).
+            guard !chunk.isEmpty else { fh.readabilityHandler = nil; return }
             // DispatchQueue.main keeps chunks strictly in order (Tasks don't guarantee it).
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.consume(chunk) } }
         }
         p.terminationHandler = { [weak self] _ in
+            out.fileHandleForReading.readabilityHandler = nil
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self, !self.stopped else { return }
@@ -110,6 +112,7 @@ final class MediaRemoteBridge {
 
     func stop() {
         stopped = true
+        (process?.standardOutput as? Pipe)?.fileHandleForReading.readabilityHandler = nil
         process?.terminate()
         process = nil
     }
@@ -139,8 +142,15 @@ final class MediaRemoteBridge {
         let out = Pipe()
         p.standardOutput = out
         p.standardError = FileHandle.nullDevice
+        // Read while it runs (a full pipe would block the helper forever).
+        let collected = UncheckedBox(NSMutableData())
+        out.fileHandleForReading.readabilityHandler = { fh in
+            let d = fh.availableData
+            if d.isEmpty { fh.readabilityHandler = nil } else { collected.value.append(d) }
+        }
         p.terminationHandler = { [weak self] proc in
-            let data = out.fileHandleForReading.readDataToEndOfFile()
+            out.fileHandleForReading.readabilityHandler = nil
+            let data = collected.value as Data
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }

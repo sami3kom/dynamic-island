@@ -58,11 +58,17 @@ final class KeyboardBacklightModule: IslandModule {
     @ObservationIgnored var onPeek: (() -> Void)?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var last: Float?
+    /// Banners only follow a deliberate change (keys / Control Center slider
+    /// shows as a big jump), never ambient-light drift.
+    @ObservationIgnored private var keyedAt = Date.distantPast
 
     func start() {
         guard KeyboardBacklight.shared.isAvailable else { return }
         NotificationCenter.default.addObserver(forName: .keyboardBacklightChanged, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.poll() }
+            MainActor.assumeIsolated {
+                self?.keyedAt = Date()
+                self?.poll()
+            }
         }
         timer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
@@ -83,6 +89,8 @@ final class KeyboardBacklightModule: IslandModule {
     private func apply(_ v: Float) {
         defer { last = v }
         guard let last, abs(v - last) > 0.015 else { return }
+        let deliberate = Date().timeIntervalSince(keyedAt) < 1.5 || abs(v - last) > 0.15
+        guard deliberate else { return }
         withAnimation(.snappy(duration: 0.2)) { level = v }
         if AppSettings.shared.showKeyboardBacklight { onPeek?() }
     }

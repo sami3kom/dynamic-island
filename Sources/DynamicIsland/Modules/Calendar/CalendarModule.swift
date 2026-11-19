@@ -84,7 +84,16 @@ final class CalendarModule: IslandModule {
         }
         guard let (date, meeting, kind) = best else { return }
         fireTimer = Timer.scheduledTimer(withTimeInterval: max(0.1, date.timeIntervalSince(now)), repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.announce(meeting, kind) }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                // Fired late (the Mac was asleep): don't announce the past.
+                guard date.timeIntervalSinceNow > -30 else {
+                    self.announced.insert(self.key(meeting, kind))
+                    self.scheduleNextAnnouncement()
+                    return
+                }
+                self.announce(meeting, kind)
+            }
         }
     }
 

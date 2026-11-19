@@ -110,7 +110,7 @@ private struct SettingsView: View {
             }
 
             Section {
-                Toggle("Smart order: what's live comes first", isOn: $settings.smartPageOrder)
+                Toggle("Smart order", isOn: $settings.smartPageOrder)
                 ForEach(Array(settings.pageOrder.enumerated()), id: \.element) { i, id in
                     CardRow(name: Self.cardName(id),
                             isOn: Binding(get: { !settings.hiddenPages.contains(id) },
@@ -247,12 +247,11 @@ private struct SettingsView: View {
                     Text("5 minutes").tag(300.0)
                     Text("Never").tag(0.0)
                 }
-                Toggle("Show output and volume (scroll on the island to change volume)", isOn: $settings.showVolume)
+                Toggle("Output and volume", isOn: $settings.showVolume)
                 Toggle("Show virtual audio devices", isOn: $settings.showVirtualDevices)
                     .disabled(!settings.showVolume)
                 Toggle("Show other apps playing audio", isOn: $settings.showAlsoPlaying)
-                Toggle("Play one source at a time (pauses Spotify or Music when something else starts)",
-                       isOn: $settings.onePlayerAtATime)
+                Toggle("One source at a time", isOn: $settings.onePlayerAtATime)
             }
         }
         .formStyle(.grouped)

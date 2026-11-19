@@ -389,7 +389,8 @@ final class NowPlayingModule: IslandModule {
 
         if wasActive != isActive { onActiveChange?() }
 
-        if AppSettings.shared.showLyrics, !isLive {
+        // Only music apps: browser / video titles never leave the Mac.
+        if AppSettings.shared.showLyrics, !isLive, PlayerScripting.isScriptable(bundleID) {
             lyrics.load(title: title, artist: artist, duration: duration)
         } else if lyrics.hasLyrics {
             lyrics.clear()

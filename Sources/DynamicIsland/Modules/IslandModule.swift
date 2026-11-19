@@ -39,6 +39,8 @@ protocol IslandModule: AnyObject {
     var consumesHorizontalScroll: Bool { get }
     /// Card width relative to the normal open island (Mirror can widen).
     var expandedWidthScale: CGFloat { get }
+    /// Header name when its card is open (defaults to the page title).
+    var cardTitle: String? { get }
     /// Width of EACH compact side slot (they stay symmetric around the notch).
     /// nil → the default derived from the notch height.
     var compactSideWidth: CGFloat? { get }
@@ -63,6 +65,7 @@ extension IslandModule {
     var isAvailableAsPage: Bool { isActive }
     var consumesHorizontalScroll: Bool { false }
     var expandedWidthScale: CGFloat { 1 }
+    var cardTitle: String? { pageTitle }
 }
 
 /// Banner heights shared by every module, so announcements look like one family.

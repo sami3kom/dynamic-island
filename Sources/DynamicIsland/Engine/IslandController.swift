@@ -33,8 +33,13 @@ final class IslandController {
             ?? [activeModule, secondaryModule, pinnedModule].compactMap({ $0 }).first(where: { $0.id == id }) {
             return m
         }
-        return activeModule ?? options.first
+        if let a = activeModule, a.pageTitle != nil { return a }
+        return options.first ?? activeModule
     }
+
+    /// Whether a banner shown right now would be seen (used to decide
+    /// whether macOS's own notification banner may be hidden).
+    var canShowBanner: Bool { state <= .peek && !isHovering && !isHiddenForFullScreen }
 
     /// Direction of the last page change (drives the slide).
     private(set) var pagesForward = true
@@ -140,7 +145,9 @@ final class IslandController {
     private(set) var isHiddenForFullScreen = false
 
     init() {
-        let screen = NSScreen.islandScreen ?? NSScreen.screens[0]
+        // No display yet (e.g. lid closed at login): use a stand-in; the real
+        // one is picked up on the next screen change.
+        let screen = NSScreen.islandScreen ?? NSScreen.screens.first ?? NSScreen()
         self.screen = screen
         self.metrics = IslandMetrics(screen: screen, preference: AppSettings.shared.style,
                                      sizeScale: AppSettings.shared.islandSize.scale)
@@ -274,6 +281,7 @@ final class IslandController {
         withAnimation(newState > state ? Motion.open : Motion.close) {
             state = newState
         }
+        if newState != .peek { peekTask?.cancel() }   // a click or scroll opened it: don't snap shut later
         if newState < .expanded { selectedModuleID = nil; pinnedModule = nil; pageDrag = 0; isPaging = false }   // next open starts on the active module
         if newState != .peek, announcer != nil {
             announcer = nil
@@ -357,6 +365,7 @@ final class IslandController {
     private func handleDragEvent(_ e: NSEvent) {
         switch e.type {
         case .leftMouseDown:
+            if isFileDragActive { endFileDrag() }        // a missed mouse-up can't leave it stuck
             dragChangeCount = NSPasteboard(name: .drag).changeCount
         case .leftMouseDragged:
             if !isFileDragActive {
@@ -430,7 +439,7 @@ final class IslandController {
         // Force click (press firmly on a Force Touch trackpad) → play / pause.
         if let f = NSEvent.addLocalMonitorForEvents(matching: .pressure, handler: { [weak self] e in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self, e.window === self.panel else { return }
                 if e.stage == 2, self.lastPressureStage < 2, AppSettings.shared.forceClickPlayPause {
                     self.onForceClick?()
                     Haptics.tap()
@@ -444,7 +453,7 @@ final class IslandController {
         // Two-finger click (right click) on the island → our menu, nothing else.
         if let r = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown, handler: { [weak self] e in
             let handled = MainActor.assumeIsolated { () -> Bool in
-                guard let self, let menu = self.contextMenu?() else { return false }
+                guard let self, e.window === self.panel, let menu = self.contextMenu?() else { return false }
                 menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
                 return true
             }
@@ -453,7 +462,8 @@ final class IslandController {
             monitors.append(r)
         }
         if let s = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: { [weak self] e in
-            MainActor.assumeIsolated { self?.handleScroll(e) }
+            // Only the island's own window (never the Settings window).
+            MainActor.assumeIsolated { if let self, e.window === self.panel { self.handleScroll(e) } }
             return e
         }) {
             monitors.append(s)

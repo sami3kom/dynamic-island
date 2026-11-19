@@ -147,7 +147,7 @@ private struct BatteryRing: View {
             }
             .frame(width: 22, height: 22)
             if !label.isEmpty {
-                Text(label).font(.system(size: 7.5, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+                Text(label).font(.system(size: 7.5, weight: .semibold)).foregroundStyle(IslandType.tertiary)
             }
         }
     }
@@ -239,7 +239,7 @@ struct NowPlayingExpanded: View {
 
             if settings.showVolume, let device = model.output.current {
                 SoundToggle(symbol: device.symbol, isOpen: showSound) {
-                    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { showSound.toggle() }
+                    withAnimation(Motion.resize) { showSound.toggle() }
                 }
             }
         }
@@ -330,7 +330,7 @@ private struct SwapRow: View {
                         .lineLimit(1)
                     Text(source.appName ?? source.artist ?? "")
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(IslandType.tertiary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 6)
@@ -382,11 +382,11 @@ private struct SoundSection: View {
                 } else {
                     Text("Volume is set on the device")
                         .font(.system(size: 10.5))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(IslandType.tertiary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            ForEach(output.devices) { d in
+            ForEach(output.devices.prefix(6)) { d in
                 DeviceRow(device: d, isCurrent: d.id == output.currentID, accent: accent) { output.select(d) }
                     .frame(height: 30)
             }
@@ -466,13 +466,13 @@ private struct TrackInfoBlock: View {
             }
             if let artist = track.artist {
                 MarqueeText(text: artist, font: .system(size: 12, weight: .medium),
-                            color: .white.opacity(0.5))
+                            color: IslandType.secondary)
             }
             if let thirdLine {
                 thirdLine
             } else if let album = track.album {
                 MarqueeText(text: album, font: .system(size: 11, weight: .regular),
-                            color: .white.opacity(0.32))
+                            color: IslandType.tertiary)
             }
         }
     }
@@ -480,11 +480,11 @@ private struct TrackInfoBlock: View {
     private var titleText: Text {
         var t = Text(track.title)
             .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(.white.opacity(0.88))
+            .foregroundStyle(IslandType.primary)
         if let feat = track.featuring {
             t = t + Text("  feat. \(feat)")
                 .font(.system(size: 12, weight: .regular))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(IslandType.secondary)
         }
         return t
     }
@@ -497,7 +497,7 @@ private struct TrackBadge: View {
         Text(label)
             .font(.system(size: 8, weight: .bold))
             .tracking(0.6)
-            .foregroundStyle(.white.opacity(0.6))
+            .foregroundStyle(IslandType.secondary)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
             .overlay(RoundedRectangle(cornerRadius: 3.5, style: .continuous)
@@ -541,6 +541,13 @@ private struct VolumeSlider: View {
             .animation(.spring(response: 0.25, dampingFraction: 0.8), value: active)
         }
         .frame(height: 22)
+        .accessibilityElement()
+        .accessibilityLabel("Volume")
+        .accessibilityValue("\(Int((dragValue ?? value) * 100)) percent")
+        .accessibilityAdjustableAction { dir in
+            let step: Float = dir == .increment ? 0.0625 : -0.0625
+            onChange(min(max(value + step, 0), 1))
+        }
     }
 }
 
@@ -573,7 +580,7 @@ private struct DeviceRow: View {
                 } else {
                     Text(device.kind.subtitle)
                         .font(.system(size: 10.5))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(IslandType.tertiary)
                         .lineLimit(1)
                 }
             }
@@ -599,11 +606,11 @@ private struct AlsoPlayingRow: View {
             Text("Also playing")
                 .font(.system(size: 10, weight: .medium))
             Spacer(minLength: 4)
-            ForEach(sources) { s in
+            ForEach(sources.prefix(2)) { s in
                 SourceChip(source: s)
             }
         }
-        .foregroundStyle(.white.opacity(0.45))
+        .foregroundStyle(IslandType.tertiary)
         .padding(.horizontal, 2)
     }
 }
@@ -689,7 +696,7 @@ private struct ScrubBar: View {
                 HStack {
                     Text(Self.format(shown))
                     Spacer()
-                    Text("-" + Self.format(max(model.duration - shown, 0)))
+                    Text("\u{2212}" + Self.format(max(model.duration - shown, 0)))   // typographic minus
                 }
                 .font(.system(size: 10, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.white.opacity(active ? 0.8 : 0.45))
@@ -721,7 +728,7 @@ private struct ControlButton: View {
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.95))
+                .foregroundStyle(IslandType.primary)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: taps)
                 .frame(width: 40, height: 32)
@@ -729,7 +736,8 @@ private struct ControlButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
+        .accessibilityLabel(SymbolLabel.for(symbol))
+        .onHover { h in withAnimation(Motion.hover) { hovering = h } }
     }
 }
 
@@ -751,8 +759,10 @@ private struct ToggleButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .animation(.snappy, value: isOn)
+        .accessibilityLabel(SymbolLabel.for(symbol))
+        .accessibilityValue(isOn ? "On" : "Off")
+        .onHover { h in withAnimation(Motion.hover) { hovering = h } }
+        .animation(Motion.control, value: isOn)
     }
 }
 
@@ -769,7 +779,7 @@ private struct LiveIndicator: View {
                 Circle().fill(Color.red)
                     .frame(width: 6, height: 6)
                     .opacity(pulse ? 0.35 : 1)
-                    .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: pulse)
+                    .animation(Motion.reduce ? nil : .easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: pulse)
                 Text("LIVE").font(.system(size: 9.5, weight: .bold)).tracking(0.8)
             }
             .foregroundStyle(.white.opacity(0.8))

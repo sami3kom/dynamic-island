@@ -30,6 +30,8 @@ final class AppSettings {
         didSet { defaults.set(hudInFullScreen, forKey: Keys.hudInFullScreen) }
     }
     @ObservationIgnored static var onDisplayChange: (() -> Void)?
+    /// A module was turned on / off or a card hidden: refresh right away.
+    @ObservationIgnored static var onModulesChange: (() -> Void)?
 
     // Peek
     /// Peek when the next track starts on its own / another app takes over.
@@ -74,7 +76,7 @@ final class AppSettings {
     }
     // Calendar
     var calendarEnabled: Bool {
-        didSet { defaults.set(calendarEnabled, forKey: Keys.calendarEnabled) }
+        didSet { defaults.set(calendarEnabled, forKey: Keys.calendarEnabled); Self.onModulesChange?() }
     }
     /// Minutes before a meeting when the countdown + first peek appear.
     var calendarLeadMinutes: Int {
@@ -86,7 +88,7 @@ final class AppSettings {
 
     // Shelf
     var shelfEnabled: Bool {
-        didSet { defaults.set(shelfEnabled, forKey: Keys.shelfEnabled) }
+        didSet { defaults.set(shelfEnabled, forKey: Keys.shelfEnabled); Self.onModulesChange?() }
     }
 
     // Look & gestures
@@ -121,7 +123,7 @@ final class AppSettings {
     }
     /// Cards you turned off.
     var hiddenPages: [String] {
-        didSet { defaults.set(hiddenPages, forKey: Keys.hiddenPages) }
+        didSet { defaults.set(hiddenPages, forKey: Keys.hiddenPages); Self.onModulesChange?() }
     }
     /// Smart Stack: what's live right now comes first.
     var smartPageOrder: Bool {
@@ -144,7 +146,7 @@ final class AppSettings {
     }
     /// Green / orange dots while the camera / microphone is in use.
     var showPrivacyDots: Bool {
-        didSet { defaults.set(showPrivacyDots, forKey: Keys.showPrivacyDots) }
+        didSet { defaults.set(showPrivacyDots, forKey: Keys.showPrivacyDots); Self.onModulesChange?() }
     }
     /// Mirror macOS notification banners in the island (needs Accessibility).
     var showNotifications: Bool {
@@ -156,7 +158,7 @@ final class AppSettings {
     }
     /// Download progress from the Downloads folder.
     var showDownloads: Bool {
-        didSet { defaults.set(showDownloads, forKey: Keys.showDownloads) }
+        didSet { defaults.set(showDownloads, forKey: Keys.showDownloads); Self.onModulesChange?() }
     }
     /// Banner when the keyboard backlight changes.
     var showKeyboardBacklight: Bool {
@@ -280,7 +282,8 @@ final class AppSettings {
         showAirPodsBattery = defaults.bool(forKey: Keys.showAirPodsBattery)
         let saved = defaults.stringArray(forKey: Keys.pageOrder) ?? AppSettings.defaultPageOrder
         // Keep cards added in later versions, in their default spot.
-        pageOrder = saved + AppSettings.defaultPageOrder.filter { !saved.contains($0) }
+        var seenIDs = Set<String>()
+        pageOrder = (saved + AppSettings.defaultPageOrder).filter { seenIDs.insert($0).inserted }
         hiddenPages = defaults.stringArray(forKey: Keys.hiddenPages) ?? []
         smartPageOrder = defaults.bool(forKey: Keys.smartPageOrder)
         hideSystemBanners = defaults.bool(forKey: Keys.hideSystemBanners)

@@ -5,7 +5,9 @@ import AppKit
 let lockPath = NSTemporaryDirectory() + "local.dynamicisland.lock"
 let lockFD = open(lockPath, O_CREAT | O_RDWR, 0o600)
 if lockFD >= 0, flock(lockFD, LOCK_EX | LOCK_NB) != 0 {
-    NSLog("[DynamicIsland] Already running, exiting.")
+    // Already running: ask that copy to open Settings, so the double-click does something.
+    DistributedNotificationCenter.default().postNotificationName(
+        .init("local.dynamicisland.openSettings"), object: nil, userInfo: nil, deliverImmediately: true)
     exit(0)
 }
 

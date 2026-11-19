@@ -91,6 +91,7 @@ final class TimerModule: IslandModule {
 
     func resume() {
         guard !isRunning else { return }
+        observeWake()
         segmentStart = Date()
         isRunning = true
         scheduleDone()
@@ -115,7 +116,19 @@ final class TimerModule: IslandModule {
         }
     }
 
+    private var wakeObserver: NSObjectProtocol?
+
+    /// Sleep pauses NSTimers; the timer is wall-clock based, so re-arm on wake.
+    private func observeWake() {
+        guard wakeObserver == nil else { return }
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleDone() }
+        }
+    }
+
     private func finish() {
+        guard remaining() <= 0.5 else { scheduleDone(); return }
         justFinished = true
         NSSound(named: "Glass")?.play()
         Haptics.tap()

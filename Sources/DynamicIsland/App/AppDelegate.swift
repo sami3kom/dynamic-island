@@ -29,7 +29,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SystemOSD.recoverFromPreviousRun()   // undo a pause left by a crash, before anything else
         installQuitSignals()
         controller.start()
-        registry.register(demo)
+        #if DEBUG
+        registry.register(demo)          // dev-only placeholder activity
+        #endif
         registry.register(nowPlaying)
         registry.register(calendar)
         registry.register(timer)
@@ -76,16 +78,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         controller.applyVisibility()
         buildStatusItem()
-        if Self.developerMode { installDebugHooks() }
+        #if DEBUG
+        installDebugHooks()              // test hooks never ship in release builds
+        #endif
+        // A second launch (double-click while running) opens Settings here.
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(openSettingsFromSecondLaunch),
+                                                            name: .init("local.dynamicisland.openSettings"), object: nil,
+                                                            suspensionBehavior: .deliverImmediately)
+        // Settings that change which modules show apply immediately.
+        AppSettings.onModulesChange = { [weak self] in
+            self?.registry.refresh()
+            self?.controller.accessoryChanged()
+        }
+        notifications.canShow = { [weak self] in self?.controller.canShowBanner ?? false }
     }
 
     static var developerMode: Bool {
         #if DEBUG
         return true
         #else
-        return UserDefaults.standard.bool(forKey: "debugHooks")
+        return false
         #endif
     }
+
+    @objc private func openSettingsFromSecondLaunch() { openSettings() }
 
     /// Dev hook: `swift scripts/island.swift expand|collapse` drives the island
     /// from the terminal (for screenshots / live testing without hovering).
@@ -186,7 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func debugSwap() { nowPlaying.debugFakePrevious() }
     @objc private func debugMenu() {
         let menu = islandMenu()
-        let screen = NSScreen.islandScreen ?? NSScreen.screens[0]
+        guard let screen = NSScreen.islandScreen ?? NSScreen.screens.first else { return }
         // A Timer in common modes fires even while the menu is tracking.
         let close = Timer(timeInterval: 2.5, repeats: false) { _ in menu.cancelTracking() }
         RunLoop.main.add(close, forMode: .common)
@@ -197,7 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Thread.sleep(forTimeInterval: Double(note.object as? String ?? "3") ?? 3)
     }
     @objc private func debugMirrorBig() {
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { mirror.isLarge.toggle() }
+        withAnimation(Motion.resize) { mirror.isLarge.toggle() }
     }
     @objc private func debugTimer(_ note: Notification) {
         switch note.object as? String {
@@ -292,12 +308,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         menu.addItem(.separator())
-        let demoItem = NSMenuItem(title: "Demo activity (compact state)", action: #selector(toggleDemo), keyEquivalent: "d")
+        let demoItem = NSMenuItem(title: "Demo Activity", action: #selector(toggleDemo), keyEquivalent: "d")
         demoItem.target = self
         demoItem.state = demo.isActive ? .on : .off
         menu.addItem(demoItem)
 
-        let expand = NSMenuItem(title: "Toggle expanded", action: #selector(toggleExpanded), keyEquivalent: "e")
+        let expand = NSMenuItem(title: "Toggle Expanded", action: #selector(toggleExpanded), keyEquivalent: "e")
         expand.target = self
         menu.addItem(expand)
         menu.delegate = self

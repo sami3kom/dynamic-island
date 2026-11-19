@@ -111,9 +111,9 @@ struct TimerExpanded: View {
                                                       : TimerFormat.clock(timer.remaining(at: ctx.date)))
                             .font(.system(size: 30, weight: .light).monospacedDigit())
                             .foregroundStyle(timer.isRunning ? .white : .white.opacity(0.5))
-                        Text(timer.mode == .stopwatch ? "Stopwatch" : "Timer, \(Int(timer.total / 60)) min")
+                        Text(timer.mode == .stopwatch ? "Stopwatch" : "\(Int(timer.total / 60)) min timer")
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.45))
+                            .foregroundStyle(IslandType.tertiary)
                     }
                 }
             }
@@ -142,7 +142,7 @@ private struct PresetButton: View {
                     Image(systemName: symbol).font(.system(size: 17, weight: .medium)).frame(height: 24)
                 }
                 Text(bottom).font(.system(size: 9.5, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(IslandType.tertiary)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(hover ? timerTint : .white.opacity(0.9))
@@ -177,6 +177,7 @@ private struct RoundAction: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(label ?? SymbolLabel.for(symbol))
         .onHover { h in withAnimation(.easeInOut(duration: 0.15)) { hover = h } }
     }
 }
@@ -185,7 +186,7 @@ private struct RoundAction: View {
 
 struct TimerDonePeek: View {
     var body: some View {
-        RichBanner(title: "Timer Done", subtitle: "Time's up") {
+        RichBanner(title: "Timer", subtitle: "Done") {
             BannerGlyphTile(symbol: "timer", tint: timerTint)
         } accessory: {
             EmptyView()

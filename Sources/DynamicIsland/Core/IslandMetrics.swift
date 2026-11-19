@@ -136,7 +136,7 @@ struct IslandMetrics {
                 return IslandGeometry(
                     size: CGSize(width: expandedWidth + s * 2, height: h),
                     shoulder: s,
-                    radius: 11 + expandedPadding)   // inner artwork radius + padding
+                    radius: 12 + expandedPadding)   // inner artwork radius (12) + padding
             }
         case .island:
             switch state {
@@ -174,10 +174,18 @@ struct IslandMetrics {
 
 /// Motion tokens. Springs, never linear — that's the "Apple feel".
 enum Motion {
-    static let open = Animation.spring(response: 0.42, dampingFraction: 0.72)
-    static let close = Animation.spring(response: 0.36, dampingFraction: 0.92)
-    static let resize = Animation.spring(response: 0.35, dampingFraction: 0.85)
-    static let page = Animation.spring(response: 0.42, dampingFraction: 0.86)
+    /// macOS "Reduce motion": springs become short fades, loops stop.
+    static var reduce: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    private static let calm = Animation.easeInOut(duration: 0.2)
+
+    static var open: Animation { reduce ? calm : .spring(response: 0.42, dampingFraction: 0.72) }
+    static var close: Animation { reduce ? calm : .spring(response: 0.36, dampingFraction: 0.92) }
+    /// Anything that changes a card's size (sound section, swap row, Mirror).
+    static var resize: Animation { reduce ? calm : .spring(response: 0.35, dampingFraction: 0.85) }
+    static var page: Animation { reduce ? calm : .spring(response: 0.42, dampingFraction: 0.86) }
+    static let hover = Animation.easeOut(duration: 0.15)
+    static let control = Animation.snappy(duration: 0.25)
+    static let slider = Animation.spring(response: 0.25, dampingFraction: 0.85)
     static let contentIn = Animation.easeOut(duration: 0.22).delay(0.08)
     static let contentOut = Animation.easeIn(duration: 0.12)
 

@@ -132,7 +132,7 @@ final class PrivacyModule: IslandModule {
 
     private func announce(_ kind: Kind) {
         guard AppSettings.shared.showPrivacyDots else { return }
-        Background.run({ Self.micApp() }, then: { [weak self] app in
+        Background.run({ kind == .mic ? Self.micApp() : nil }, then: { [weak self] app in
             guard let self else { return }
             self.announcement = (kind, app)
             self.onPeek?()
@@ -201,7 +201,7 @@ private struct PrivacyBanner: View {
         let kind = module.announcement.kind
         SlimBanner(symbol: kind == .camera ? "video.fill" : kind == .mic ? "mic.fill" : "record.circle",
                    tint: kind == .camera ? .green : kind == .mic ? .orange : .purple,
-                   title: kind == .camera ? "Camera in use" : kind == .mic ? "Microphone in use" : "Screen is being recorded",
+                   title: kind == .camera ? "Camera" : kind == .mic ? "Microphone" : "Screen Recording",
                    value: module.announcement.app,
                    valueTint: IslandType.secondary) {
             Color.clear
