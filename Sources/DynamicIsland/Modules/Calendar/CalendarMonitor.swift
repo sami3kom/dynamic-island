@@ -32,6 +32,8 @@ final class CalendarMonitor {
     private(set) var access: Access = .unknown
     /// Remaining timed events of today (ongoing + upcoming), sorted.
     private(set) var today: [Meeting] = []
+    /// Tomorrow's timed events, sorted.
+    private(set) var tomorrow: [Meeting] = []
     /// Ticks every 30 s so countdowns re-render.
     private(set) var now = Date()
 
@@ -89,6 +91,7 @@ final class CalendarMonitor {
         now = Date()
         guard access == .granted else {
             today = []
+            tomorrow = []
             onUpdate?()
             return
         }
@@ -100,6 +103,12 @@ final class CalendarMonitor {
             .sorted { $0.startDate < $1.startDate }
             .map(Self.meeting)
         if list != today { today = list }
+        let endOfTomorrow = cal.date(byAdding: .day, value: 1, to: endOfDay) ?? endOfDay.addingTimeInterval(86_400)
+        let next = store.events(matching: store.predicateForEvents(withStart: endOfDay, end: endOfTomorrow, calendars: nil))
+            .filter { !$0.isAllDay && $0.status != .canceled && !Self.declined($0) && $0.startDate >= endOfDay }
+            .sorted { $0.startDate < $1.startDate }
+            .map(Self.meeting)
+        if next != tomorrow { tomorrow = next }
         onUpdate?()
     }
 

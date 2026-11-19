@@ -82,12 +82,19 @@ codesign --verify --strict "$APP"
 echo "✓ $APP ($VERSION, build $BUILD)"
 
 if [[ "${1:-}" == "--install" ]]; then
-    DEST="$HOME/Applications"
+    # Launchable copy lives in the project, next to Sources/ and scripts/:
+    #   Launchable/Dynamic Island.app   (double-click to start)
+    DEST="$PWD/Launchable"
     mkdir -p "$DEST"
     # Quit a running copy first (it exits cleanly on SIGTERM).
     pkill -TERM -x "$EXEC" 2>/dev/null && sleep 1 || true
     rm -rf "$DEST/$APP_NAME.app"
     cp -R "$APP" "$DEST/"
+    # One copy only: drop the older ~/Applications install if it is ours.
+    OLD="$HOME/Applications/$APP_NAME.app"
+    if [[ -d "$OLD" ]] && [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$OLD/Contents/Info.plist" 2>/dev/null)" == "local.dynamicisland" ]]; then
+        rm -rf "$OLD"
+    fi
     echo "✓ Installed to $DEST/$APP_NAME.app"
     open "$DEST/$APP_NAME.app"
 fi

@@ -13,7 +13,7 @@ States (same as iPhone): `collapsed` → `compact` (content left/right of the no
 
 ## Install (the real app)
 ```sh
-scripts/build-app.sh --install     # → ~/Applications/Dynamic Island.app, then launches it
+scripts/build-app.sh --install     # → Launchable/Dynamic Island.app (in this folder), then launches it
 ```
 - Menu bar capsule → **Settings…**: Launch at login, which display, full-screen behaviour, every module.
 - First launch asks for **Calendar** and **Accessibility** (to replace the volume / brightness bar).

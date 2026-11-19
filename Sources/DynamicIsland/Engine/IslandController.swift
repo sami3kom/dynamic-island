@@ -461,17 +461,20 @@ final class IslandController {
             isPaging = false
             let span = max((pageSamples.last?.t ?? 0) - (pageSamples.first?.t ?? 0), 0.016)
             let velocity = pageSamples.reduce(0) { $0 + $1.dx } / span          // pt/s
-            // Where the swing would carry the card: distance plus momentum.
-            let projected = pageDrag + velocity * 0.18
-            var step = 0
-            if abs(projected) > width * 0.33 { step = projected < 0 ? 1 : -1 }
-            if abs(velocity) > 2600 { step *= 2 }                              // a strong swing skips one
-            let target = max(0, min(pages.count - 1, index + step))
+            // iOS paging physics (WWDC18 "Designing Fluid Interfaces"): project
+            // where the swing would coast to with UIScrollView's normal
+            // deceleration (0.998 per ms), then land on the nearest card.
+            let rate: CGFloat = 0.998
+            let projection = (velocity / 1000) * rate / (1 - rate)
+            let landing = pageDrag + projection                       // in points, + = towards previous
+            let target = max(0, min(pages.count - 1, index + Int((-landing / width).rounded())))
             if target != index, pages.indices.contains(target) {
                 pagesForward = target > index
                 let id = pages[target].id
+                // Faster swing → quicker landing, like the card keeps its momentum.
+                let response = max(0.26, min(0.48, 0.48 - Double(abs(velocity)) / 9000))
                 DispatchQueue.main.async { [weak self] in
-                    withAnimation(Motion.page) {
+                    withAnimation(.spring(response: response, dampingFraction: 0.86)) {
                         self?.selectedModuleID = id
                         self?.pageDrag = 0
                     }

@@ -45,7 +45,7 @@ final class CalendarModule: IslandModule {
     }
 
     var isActive: Bool { current != nil }
-    var pageTitle: String? { "Today" }
+    var pageTitle: String? { "Calendar" }
     var isAvailableAsPage: Bool { settings.calendarEnabled }
 
     var compactSideWidth: CGFloat? { 84 }

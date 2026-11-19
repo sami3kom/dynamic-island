@@ -51,13 +51,16 @@ private struct Look {
     let module: BatteryModule
     var state: BatteryMonitor.State { module.monitor.state }
 
+    /// The battery as it is right now (the card always shows this).
+    var liveColor: Color {
+        if state.isLowPowerMode { return .yellow }
+        if state.isCharging || state.isCharged { return .green }
+        return state.percent <= 20 ? .red : .white
+    }
+
     var color: Color {
-        // Opened from the switcher (no event showing): color by the live state.
-        guard module.isShowing else {
-            if state.isLowPowerMode { return .yellow }
-            if state.isCharging || state.isCharged { return .green }
-            return state.percent <= 20 ? .red : .white
-        }
+        // No event banner showing: color by the live state.
+        guard module.isShowing else { return liveColor }
         return switch module.event {
         case .charging, .charged: .green
         case .onHold: .green.opacity(0.75)
@@ -158,16 +161,16 @@ struct BatteryExpanded: View {
     /// Just the two facts that matter: how full, and what it's doing.
     var body: some View {
         let s = module.monitor.state
-        let look = Look(module: module)
+        let color = Look(module: module).liveColor
         HStack(alignment: .center, spacing: 16) {
-            BatteryGlyph(percent: s.percent, color: look.color, showBolt: s.isCharging, width: 50)
+            BatteryGlyph(percent: s.percent, color: color, showBolt: s.isCharging, width: 50)
             VStack(alignment: .leading, spacing: 1) {
                 Text("\(s.percent)%")
                     .font(.system(size: 26, weight: .semibold).monospacedDigit())
                     .contentTransition(.numericText(value: Double(s.percent)))
                 Text(statusLine(s))
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(look.color == .white ? IslandType.secondary : look.color.opacity(0.9))
+                    .foregroundStyle(color == .white ? IslandType.secondary : color.opacity(0.9))
                     .contentTransition(.opacity)
             }
             Spacer(minLength: 0)

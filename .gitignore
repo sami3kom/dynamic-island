@@ -4,3 +4,4 @@ references/
 .DS_Store
 *.xcodeproj/xcuserdata/
 dist/
+Launchable/

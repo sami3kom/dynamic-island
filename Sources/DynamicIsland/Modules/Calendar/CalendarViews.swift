@@ -203,6 +203,12 @@ struct JoinButton: View {
 
 // MARK: - Expanded agenda card
 
+/// Today and Tomorrow side by side, like the iPhone's calendar widget:
+///   TODAY          TOMORROW
+///   19             20
+///   ▌Standup       ▌Design Review
+///   ▌3:00 PM Join  ▌10:00 AM
+/// The calendar's color marks each event; the next one gets the Join button.
 struct CalendarExpanded: View {
     let module: CalendarModule
 
@@ -212,104 +218,112 @@ struct CalendarExpanded: View {
         }
     }
 
+    @ViewBuilder
     private func card(now: Date) -> some View {
         let mon = module.monitor
-        return VStack(alignment: .leading, spacing: 10) {
+        Group {
             switch mon.access {
             case .denied:
                 AccessPrompt { mon.openPrivacySettings() }
             case .unknown:
                 AccessPrompt { Task { await mon.requestAccess() } }
             case .granted:
-                if let m = module.current ?? mon.next {
-                    NextMeetingBlock(meeting: m, now: now) { module.join(m) }
-                    let rest = mon.today.filter { $0.id != m.id && $0.start > now }.prefix(3)
-                    if !rest.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ForEach(Array(rest)) { r in UpcomingRow(meeting: r) }
-                        }
-                        .padding(.top, 2)
-                    }
-                } else {
-                    Text("No more events today")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.55))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 6)
+                let tomorrowDate = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
+                HStack(alignment: .top, spacing: 14) {
+                    DayColumn(label: "Today", date: now, accent: .red,
+                              events: mon.today.filter { $0.end > now }, now: now,
+                              highlightID: (module.current ?? mon.next)?.id,
+                              onJoin: { module.join($0) })
+                    DayColumn(label: "Tomorrow", date: tomorrowDate, accent: .white.opacity(0.5),
+                              events: mon.tomorrow, now: now, highlightID: nil,
+                              onJoin: { module.join($0) })
                 }
             }
         }
         .padding(.top, 2)
-        .padding(.bottom, 2)
-        // The header says "Today"; clicking the agenda opens Calendar.
+        .padding(.bottom, 4)
         .contentShape(Rectangle())
         .onTapGesture(perform: module.openCalendarApp)
         .help("Open Calendar")
     }
 }
 
-private struct NextMeetingBlock: View {
+private struct DayColumn: View {
+    let label: String
+    let date: Date
+    let accent: Color
+    let events: [CalendarMonitor.Meeting]
+    let now: Date
+    let highlightID: String?
+    let onJoin: (CalendarMonitor.Meeting) -> Void
+    private let maxShown = 3
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(label.uppercased())
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.6)
+                    .foregroundStyle(accent)
+                Text(date.formatted(.dateTime.day()))
+                    .font(.system(size: 24, weight: .regular).monospacedDigit())
+                    .foregroundStyle(.white)
+            }
+            if events.isEmpty {
+                Text("No events")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.4))
+            } else {
+                ForEach(events.prefix(maxShown)) { m in
+                    EventRow(meeting: m, now: now, isNext: m.id == highlightID) { onJoin(m) }
+                }
+                if events.count > maxShown {
+                    Text("\(events.count - maxShown) more")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.4))
+                        .padding(.leading, 9)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+private struct EventRow: View {
     let meeting: CalendarMonitor.Meeting
     let now: Date
+    let isNext: Bool
     let onJoin: () -> Void
 
     var body: some View {
+        let color = Color(nsColor: meeting.calendarColor)
         let started = meeting.start <= now
-        HStack(alignment: .top, spacing: 10) {
-            RoundedRectangle(cornerRadius: 2)
-                .fill(Color(nsColor: meeting.calendarColor))
-                .frame(width: 4)
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(alignment: .top, spacing: 6) {
+            Capsule().fill(color).frame(width: 3)
+            VStack(alignment: .leading, spacing: 1) {
                 Text(meeting.title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .lineLimit(2)
-                Text(CalendarFormat.range(meeting))
-                    .font(.system(size: 11.5, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.6))
-                if let loc = meeting.location {
-                    Label(loc, systemImage: "mappin.and.ellipse")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.5))
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(isNext ? CalendarFormat.countdown(meeting, now: now) : CalendarFormat.time(meeting.start))
+                        .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                        .foregroundStyle(isNext && started ? .green : .white.opacity(0.55))
                         .lineLimit(1)
-                }
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 8) {
-                Text(CalendarFormat.countdown(meeting, now: now))
-                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(started ? .green : .white.opacity(0.85))
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Capsule().fill(started ? Color.green.opacity(0.15) : .white.opacity(0.08)))
-                if meeting.joinURL != nil {
-                    JoinButton(service: meeting.service, action: onJoin)
+                    if isNext, meeting.joinURL != nil {
+                        Button(action: onJoin) {
+                            Text("Join")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(.black)
+                                .padding(.horizontal, 7).padding(.vertical, 1.5)
+                                .background(Capsule().fill(.green))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Join \(meeting.service?.shortName ?? "the call")")
+                    }
                 }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.06)))
-    }
-}
-
-private struct UpcomingRow: View {
-    let meeting: CalendarMonitor.Meeting
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(CalendarFormat.time(meeting.start))
-                .font(.system(size: 11.5, weight: .medium).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.5))
-                .frame(width: 46, alignment: .leading)
-            Circle().fill(Color(nsColor: meeting.calendarColor)).frame(width: 6, height: 6)
-            Text(meeting.title)
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(1)
-            Spacer(minLength: 4)
-            if meeting.joinURL != nil {
-                Image(systemName: "video.fill")
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(.white.opacity(0.4))
-            }
-        }
     }
 }
 
