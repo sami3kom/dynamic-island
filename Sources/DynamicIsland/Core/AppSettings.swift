@@ -88,6 +88,21 @@ final class AppSettings {
         didSet { defaults.set(shelfEnabled, forKey: Keys.shelfEnabled) }
     }
 
+    // Cards (pages of the open island)
+    static let defaultPageOrder = ["nowPlaying", "calendar", "timer", "shelf", "mirror", "battery"]
+    /// Your order of the cards.
+    var pageOrder: [String] {
+        didSet { defaults.set(pageOrder, forKey: Keys.pageOrder) }
+    }
+    /// Cards you turned off.
+    var hiddenPages: [String] {
+        didSet { defaults.set(hiddenPages, forKey: Keys.hiddenPages) }
+    }
+    /// Smart Stack: what's live right now comes first.
+    var smartPageOrder: Bool {
+        didSet { defaults.set(smartPageOrder, forKey: Keys.smartPageOrder) }
+    }
+
     // Extras
     /// Trackpad ticks when cards land, sliders hit an end, timers finish.
     var haptics: Bool {
@@ -142,6 +157,9 @@ final class AppSettings {
 
     private enum Keys {
         static let style = "style"
+        static let pageOrder = "pageOrder"
+        static let hiddenPages = "hiddenPages"
+        static let smartPageOrder = "smartPageOrder"
         static let haptics = "haptics"
         static let showLyrics = "showLyrics"
         static let showPrivacyDots = "showPrivacyDots"
@@ -175,6 +193,9 @@ final class AppSettings {
     private init() {
         defaults.register(defaults: [
             Keys.style: IslandStylePreference.auto.rawValue,
+            Keys.pageOrder: AppSettings.defaultPageOrder,
+            Keys.hiddenPages: [String](),
+            Keys.smartPageOrder: true,
             Keys.haptics: true,
             Keys.showLyrics: true,
             Keys.showPrivacyDots: true,
@@ -213,6 +234,11 @@ final class AppSettings {
         showDownloads = defaults.bool(forKey: Keys.showDownloads)
         showKeyboardBacklight = defaults.bool(forKey: Keys.showKeyboardBacklight)
         showAirPodsBattery = defaults.bool(forKey: Keys.showAirPodsBattery)
+        let saved = defaults.stringArray(forKey: Keys.pageOrder) ?? AppSettings.defaultPageOrder
+        // Keep cards added in later versions, in their default spot.
+        pageOrder = saved + AppSettings.defaultPageOrder.filter { !saved.contains($0) }
+        hiddenPages = defaults.stringArray(forKey: Keys.hiddenPages) ?? []
+        smartPageOrder = defaults.bool(forKey: Keys.smartPageOrder)
         display = IslandDisplayChoice(rawValue: defaults.string(forKey: Keys.display) ?? "") ?? .notch
         hideInFullScreen = defaults.bool(forKey: Keys.hideInFullScreen)
         hudInFullScreen = defaults.bool(forKey: Keys.hudInFullScreen)

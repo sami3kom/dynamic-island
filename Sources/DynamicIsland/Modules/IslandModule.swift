@@ -75,9 +75,17 @@ final class ModuleRegistry {
         self.controller = controller
     }
 
-    /// Modules offered in the expanded card's switcher, in registration order.
+    /// The cards of the open island, in order:
+    ///  • your order (Settings → Cards), hidden cards left out
+    ///  • Smart order: what is live right now (playing, running, coming up,
+    ///    holding files) moves to the front, like the iPhone's Smart Stack.
     var switcherModules: [any IslandModule] {
-        modules.filter { $0.pageTitle != nil && $0.isAvailableAsPage }
+        let s = AppSettings.shared
+        let pages = modules.filter { $0.pageTitle != nil && $0.isAvailableAsPage && !s.hiddenPages.contains($0.id) }
+        func rank(_ m: any IslandModule) -> Int { s.pageOrder.firstIndex(of: m.id) ?? Int.max }
+        let ordered = pages.sorted { rank($0) < rank($1) }
+        guard s.smartPageOrder else { return ordered }
+        return ordered.filter(\.isActive) + ordered.filter { !$0.isActive }
     }
 
     func register(_ module: any IslandModule) {

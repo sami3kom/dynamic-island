@@ -21,7 +21,39 @@ final class SettingsWindowController {
     }
 }
 
+/// One card in the order list: on/off, and up / down.
+private struct CardRow: View {
+    let name: String
+    @Binding var isOn: Bool
+    let canMoveUp: Bool
+    let canMoveDown: Bool
+    let move: (Int) -> Void
+
+    var body: some View {
+        HStack {
+            Toggle(name, isOn: $isOn)
+            Spacer()
+            Button { move(-1) } label: { Image(systemName: "chevron.up") }
+                .buttonStyle(.borderless).disabled(!canMoveUp)
+            Button { move(1) } label: { Image(systemName: "chevron.down") }
+                .buttonStyle(.borderless).disabled(!canMoveDown)
+        }
+    }
+}
+
 private struct SettingsView: View {
+    static func cardName(_ id: String) -> String {
+        switch id {
+        case "nowPlaying": "Now Playing"
+        case "calendar": "Calendar"
+        case "timer": "Timer"
+        case "shelf": "Shelf"
+        case "mirror": "Mirror"
+        case "battery": "Battery"
+        default: id
+        }
+    }
+
     let controller: IslandController
     @Bindable private var settings = AppSettings.shared
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
@@ -51,6 +83,29 @@ private struct SettingsView: View {
                     Text("Launch at login is available in the installed app (scripts/build-app.sh).")
                         .foregroundStyle(.secondary)
                 }
+            }
+
+            Section {
+                Toggle("Smart order: what's live comes first", isOn: $settings.smartPageOrder)
+                ForEach(Array(settings.pageOrder.enumerated()), id: \.element) { i, id in
+                    CardRow(name: Self.cardName(id),
+                            isOn: Binding(get: { !settings.hiddenPages.contains(id) },
+                                          set: { on in
+                                              if on { settings.hiddenPages.removeAll { $0 == id } }
+                                              else if !settings.hiddenPages.contains(id) { settings.hiddenPages.append(id) }
+                                          }),
+                            canMoveUp: i > 0, canMoveDown: i < settings.pageOrder.count - 1,
+                            move: { delta in
+                                var o = settings.pageOrder
+                                o.swapAt(i, i + delta)
+                                withAnimation(.snappy) { settings.pageOrder = o }
+                            })
+                }
+            } header: {
+                Text("Cards")
+            } footer: {
+                Text("Swipe with two fingers on the open island to move between cards. With Smart order, music that's playing, a running timer, a meeting coming up or files on the shelf jump to the front; the rest follow your order.")
+                    .foregroundStyle(.secondary)
             }
 
             Section {
