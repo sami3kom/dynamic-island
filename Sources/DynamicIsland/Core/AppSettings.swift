@@ -112,7 +112,7 @@ final class AppSettings {
     }
 
     // Cards (pages of the open island)
-    static let defaultPageOrder = ["nowPlaying", "calendar", "timer", "shelf", "mirror", "battery"]
+    static let defaultPageOrder = ["nowPlaying", "activities", "calendar", "timer", "shelf", "mirror", "battery"]
     /// Your order of the cards.
     var pageOrder: [String] {
         didSet { defaults.set(pageOrder, forKey: Keys.pageOrder) }

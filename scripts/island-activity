@@ -1,0 +1,29 @@
+#!/bin/zsh
+# Show anything in progress in the Dynamic Island (a ride, a bus, a build…).
+#
+#   island-activity start  <id> "<title>" ["<subtitle>"] [--ends 8m|480|ISO] [--progress 0.4]
+#                          [--symbol car.fill] [--tint green|#34C759] [--app com.ubercab.UberClient]
+#   island-activity update <id> [same options, any subset; --subtitle "…"]
+#   island-activity end    <id> ["<final subtitle>"]
+#   island-activity clear
+#
+# Examples:
+#   island-activity start bus "Bus 42" "Arrives at Main St" --ends 8m --symbol bus.fill --tint orange
+#   island-activity update build --progress 0.6 --subtitle "Linking"
+#   island-activity end bus "Arrived"
+set -euo pipefail
+verb="${1:-}"; shift || true
+typeset -A q
+if [[ "$verb" == clear ]]; then open -g "dynamicisland://clear"; exit 0; fi
+[[ -n "$verb" && -n "${1:-}" ]] || { sed -n '2,15p' "$0"; exit 1; }
+q[id]="$1"; shift
+if [[ "$verb" != end && $# -gt 0 && "$1" != --* ]]; then q[title]="$1"; shift; fi
+if [[ $# -gt 0 && "$1" != --* ]]; then q[subtitle]="$1"; shift; fi
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --ends|--progress|--symbol|--tint|--app|--subtitle|--title) q[${1#--}]="$2"; shift 2 ;;
+    *) echo "unknown option $1"; exit 1 ;;
+  esac
+done
+query=$(for k v in ${(kv)q}; do printf '%s=%s&' "$k" "$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$v")"; done)
+open -g "dynamicisland://$verb?${query%&}"

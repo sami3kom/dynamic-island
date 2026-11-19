@@ -25,6 +25,9 @@ final class FocusModule: IslandModule {
     @ObservationIgnored private var primed = false
     /// Control Center also says when the screen is being recorded / shared.
     @ObservationIgnored var onScreenRecording: ((Bool) -> Void)?
+    /// iPhone Live Activities shown in the menu bar (macOS 26): id + description.
+    @ObservationIgnored var onPhoneActivities: (([(String, String)]) -> Void)?
+    @ObservationIgnored private var lastPhone: [String] = []
     @ObservationIgnored private var lastScreen = false
 
     func start() {
@@ -41,7 +44,12 @@ final class FocusModule: IslandModule {
         Background.run({ Self.read() }, then: { [weak self] result in
             guard let self else { return }
             self.busy = false
-            let (on, label, screen) = result
+            let (on, label, screen) = (result.0, result.1, result.2)
+            let phone = Self.phoneActivities()
+            if phone.map(\.1) != self.lastPhone {
+                self.lastPhone = phone.map(\.1)
+                self.onPhoneActivities?(phone)
+            }
             if screen != self.lastScreen {
                 self.lastScreen = screen
                 self.onScreenRecording?(screen)
@@ -55,6 +63,27 @@ final class FocusModule: IslandModule {
     }
 
     /// Focus menu-bar item of Control Center: present = a Focus is on.
+    /// Menu bar items of the Live Activities service (experimental; macOS 26
+    /// mirrors iPhone Live Activities there). Description is e.g. "Uber, 4 min".
+    static func phoneActivities() -> [(String, String)] {
+        var out: [(String, String)] = []
+        for app in NSWorkspace.shared.runningApplications {
+            guard let b = app.bundleIdentifier?.lowercased(), b.contains("liveactivit") || b.contains("activityui") else { continue }
+            let el = AXUIElementCreateApplication(app.processIdentifier)
+            AXUIElementSetMessagingTimeout(el, axTimeout)
+            var bar: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(el, "AXExtrasMenuBar" as CFString, &bar) == .success, let bar else { continue }
+            var kids: CFTypeRef?
+            AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &kids)
+            for (i, item) in ((kids as? [AXUIElement]) ?? []).enumerated() {
+                var d: CFTypeRef?
+                AXUIElementCopyAttributeValue(item, kAXDescriptionAttribute as CFString, &d)
+                if let s = d as? String, !s.isEmpty { out.append(("\(b)#\(i)", s)) }
+            }
+        }
+        return out
+    }
+
     nonisolated private static func read() -> (Bool, String?, Bool) {
         guard let cc = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.controlcenter").first else { return (false, nil, false) }
         let app = AXUIElementCreateApplication(cc.processIdentifier)

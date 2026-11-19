@@ -21,9 +21,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let focus = FocusModule()
     private let keyboard = KeyboardBacklightModule()
     private let downloads = DownloadsModule()
+    private let activities = LiveActivitiesModule()
     private var statusItem: NSStatusItem?
     private var signalSources: [DispatchSourceSignal] = []
     private let settingsWindow = SettingsWindowController()
+
+    /// dynamicisland://… links (Live Activities from apps, scripts, Shortcuts).
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(handleURL(_:reply:)),
+                                                     forEventClass: AEEventClass(kInternetEventClass),
+                                                     andEventID: AEEventID(kAEGetURL))
+    }
+
+    @objc private func handleURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard let s = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
+              let url = URL(string: s), url.scheme?.hasPrefix("dynamicisland") == true else { return }
+        activities.handle(url: url)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         SystemOSD.recoverFromPreviousRun()   // undo a pause left by a crash, before anything else
@@ -34,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         registry.register(nowPlaying)
         registry.register(calendar)
+        registry.register(activities)
         registry.register(timer)
         registry.register(shelf)
         registry.register(mirror)
@@ -67,6 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.nowPlaying.send(.togglePlayPause)
         }
         focus.onScreenRecording = { [weak self] on in self?.privacy.setScreenRecording(on) }
+        // Experimental: iPhone Live Activities that macOS 26 shows in the menu bar.
+        focus.onPhoneActivities = { [weak self] list in self?.activities.mirrorPhone(list) }
         controller.accessoryActive = { [weak self] in self?.privacy.showsDots ?? false }
         privacy.onDotsChange = { [weak self] in self?.controller.accessoryChanged() }
         controller.fileDropModuleID = shelf.id
@@ -153,6 +170,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(debugMirrorBig),
                            name: .init("dynamicisland.debug.mirrorbig"), object: nil,
                            suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugActivity(_:)),
+                           name: .init("dynamicisland.debug.activity"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
         center.addObserver(self, selector: #selector(debugSwap),
                            name: .init("dynamicisland.debug.swapdemo"), object: nil,
                            suspensionBehavior: .deliverImmediately)
@@ -200,6 +220,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func debugVolumeHUD() { systemHUD.debugShow(.volume) }
     @objc private func debugBrightnessHUD() { systemHUD.debugShow(.brightness) }
     @objc private func debugSwap() { nowPlaying.debugFakePrevious() }
+    @objc private func debugActivity(_ note: Notification) {
+        if let s = note.object as? String, let url = URL(string: s) { activities.handle(url: url) }
+    }
     @objc private func debugMenu() {
         let menu = islandMenu()
         guard let screen = NSScreen.islandScreen ?? NSScreen.screens.first else { return }

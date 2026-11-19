@@ -6,6 +6,17 @@
     <string>local.dynamicisland.dev</string>
     <key>CFBundleName</key>
     <string>Dynamic Island Dev</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>Live Activities</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>dynamicisland-dev</string>
+            </array>
+        </dict>
+    </array>
     <key>LSUIElement</key>
     <true/>
     <key>NSCalendarsFullAccessUsageDescription</key>

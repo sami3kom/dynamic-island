@@ -45,6 +45,7 @@ private struct SettingsView: View {
     static func cardName(_ id: String) -> String {
         switch id {
         case "nowPlaying": "Now Playing"
+        case "activities": "Live Activities"
         case "calendar": "Calendar"
         case "timer": "Timer"
         case "shelf": "Shelf"

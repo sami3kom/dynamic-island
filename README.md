@@ -22,6 +22,17 @@ States (same as iPhone): `collapsed` → `compact` (content left/right of the no
 | Battery | percentage and state |
 | Banners | volume, brightness, keyboard backlight, charging, AirPods (with battery levels), notifications, Focus, downloads, camera / mic in use |
 
+## Live Activities from anything
+Apps, scripts and Shortcuts can show something in progress (a ride, a bus, a delivery, a build):
+```sh
+scripts/island-activity start bus "Bus 42" "Arrives at Main St" --ends 8m --symbol bus.fill --tint orange
+scripts/island-activity update build --progress 0.6 --subtitle "Linking"
+scripts/island-activity end bus "Arrived"
+```
+or open a link: `dynamicisland://start?id=bus&title=Bus%2042&ends=480` (`update`, `end`, `clear`).
+`--ends` takes seconds, `8m`, `1h` or an ISO date; `--symbol` any SF Symbol; `--tint` a name or hex.
+iPhone Live Activities that macOS 26 shows in the menu bar are mirrored when available (experimental).
+
 ## Install (the real app)
 ```sh
 scripts/build-app.sh --install     # → Launchable/Dynamic Island.app (in this folder), then launches it
