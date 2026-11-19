@@ -122,7 +122,8 @@ private struct CameraPreview: NSViewRepresentable {
     func updateNSView(_ nsView: PreviewView, context: Context) { nsView.applyOrientation() }
 }
 
-/// Hosts the preview layer and forces the true (unflipped) camera view.
+/// Hosts the preview layer and flips it left-right, like a real mirror
+/// (raise your right hand, it moves on the right).
 /// The layer's connection only exists once the session runs, so the setting
 /// is applied when it starts and again on every layout.
 final class PreviewView: NSView {
@@ -151,6 +152,6 @@ final class PreviewView: NSView {
     func applyOrientation() {
         guard let c = preview.connection, c.isVideoMirroringSupported else { return }
         if c.automaticallyAdjustsVideoMirroring { c.automaticallyAdjustsVideoMirroring = false }
-        if c.isVideoMirrored { c.isVideoMirrored = false }
+        if !c.isVideoMirrored { c.isVideoMirrored = true }
     }
 }
