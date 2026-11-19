@@ -1,5 +1,9 @@
-// Usage: swift scripts/island.swift expand|collapse
+// Usage: swift scripts/island.swift <command> [argument]
+//   expand | collapse | peek | routepeek | volumehud | brightnesshud
+//   battery_plug | battery_unplug | battery_low | ...   (show a battery state)
+//   battery_scenario <name>                             (run a fake transition through the real logic)
 import Foundation
-let cmd = CommandLine.arguments.dropFirst().first ?? "expand"
+let args = Array(CommandLine.arguments.dropFirst())
+let cmd = args.first ?? "expand"
 DistributedNotificationCenter.default().postNotificationName(
-    .init("dynamicisland.debug.\(cmd)"), object: nil, userInfo: nil, deliverImmediately: true)
+    .init("dynamicisland.debug.\(cmd)"), object: args.count > 1 ? args[1] : nil, userInfo: nil, deliverImmediately: true)

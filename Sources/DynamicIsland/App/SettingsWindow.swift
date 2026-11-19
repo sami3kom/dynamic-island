@@ -86,6 +86,12 @@ private struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Battery") {
+                Toggle("When the charger connects or disconnects", isOn: $settings.batteryShowPower)
+                Toggle("When fully charged", isOn: $settings.batteryShowCharged)
+                Toggle("Low battery alerts at 20%, 10% and 5%", isOn: $settings.batteryLowAlerts)
+            }
+
             Section("Now Playing") {
                 Picker("Hide when paused after", selection: $settings.pauseHideDelay) {
                     Text("10 seconds").tag(10.0)

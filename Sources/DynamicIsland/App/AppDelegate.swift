@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let demo = DemoModule()
     private let nowPlaying = NowPlayingModule()
     private let systemHUD = SystemHUDModule()
+    private let battery = BatteryModule()
     private var statusItem: NSStatusItem?
     private var signalSources: [DispatchSourceSignal] = []
     private let settingsWindow = SettingsWindowController()
@@ -20,9 +21,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registry.register(demo)
         registry.register(nowPlaying)
         registry.register(systemHUD)
+        registry.register(battery)
         nowPlaying.start()
         systemHUD.controller = controller
         systemHUD.start()
+        battery.controller = controller
+        battery.start()
         buildStatusItem()
         installDebugHooks()
     }
@@ -48,6 +52,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(debugBrightnessHUD),
                            name: .init("dynamicisland.debug.brightnesshud"), object: nil,
                            suspensionBehavior: .deliverImmediately)
+        for e in ["plug", "hold", "unplug", "charged", "low", "lowpower"] {
+            center.addObserver(self, selector: #selector(debugBattery(_:)),
+                               name: .init("dynamicisland.debug.battery_\(e)"), object: nil,
+                               suspensionBehavior: .deliverImmediately)
+        }
+        center.addObserver(self, selector: #selector(debugBatteryScenario(_:)),
+                           name: .init("dynamicisland.debug.battery_scenario"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
         center.addObserver(self, selector: #selector(debugCollapse),
                            name: .init("dynamicisland.debug.collapse"), object: nil,
                            suspensionBehavior: .deliverImmediately)
@@ -56,6 +68,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func debugExpand() { controller.setState(.expanded) }
     @objc private func debugPeek() { controller.peek() }
     @objc private func debugRoutePeek() { systemHUD.debugRoutePeek() }
+    @objc private func debugBattery(_ note: Notification) {
+        battery.debugPost(note.name.rawValue.replacingOccurrences(of: "dynamicisland.debug.battery_", with: ""))
+    }
+    @objc private func debugBatteryScenario(_ note: Notification) {
+        if let name = note.object as? String { battery.debugScenario(name) }
+    }
     @objc private func debugVolumeHUD() { systemHUD.debugShow(.volume) }
     @objc private func debugBrightnessHUD() { systemHUD.debugShow(.brightness) }
     @objc private func debugCollapse() { controller.setState(.compact) }

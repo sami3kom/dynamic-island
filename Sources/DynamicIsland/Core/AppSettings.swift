@@ -53,6 +53,19 @@ final class AppSettings {
             Self.onReplaceSystemHUDChange?(replaceSystemHUD)
         }
     }
+    // Battery
+    /// Charger connected / disconnected, Low Power Mode changes.
+    var batteryShowPower: Bool {
+        didSet { defaults.set(batteryShowPower, forKey: Keys.batteryShowPower) }
+    }
+    var batteryShowCharged: Bool {
+        didSet { defaults.set(batteryShowCharged, forKey: Keys.batteryShowCharged) }
+    }
+    /// Banner at 20 %, 10 % and 5 % while on battery.
+    var batteryLowAlerts: Bool {
+        didSet { defaults.set(batteryLowAlerts, forKey: Keys.batteryLowAlerts) }
+    }
+
     /// Peek when headphones / speakers connect (AirPods, Bluetooth, AirPlay).
     var peekOnRouteChange: Bool {
         didSet { defaults.set(peekOnRouteChange, forKey: Keys.peekOnRouteChange) }
@@ -69,6 +82,9 @@ final class AppSettings {
         static let showVirtualDevices = "showVirtualDevices"
         static let peekOnRouteChange = "peekOnRouteChange"
         static let replaceSystemHUD = "replaceSystemHUD"
+        static let batteryShowPower = "batteryShowPower"
+        static let batteryShowCharged = "batteryShowCharged"
+        static let batteryLowAlerts = "batteryLowAlerts"
     }
 
     private init() {
@@ -83,6 +99,9 @@ final class AppSettings {
             Keys.showVirtualDevices: false,
             Keys.peekOnRouteChange: true,
             Keys.replaceSystemHUD: true,
+            Keys.batteryShowPower: true,
+            Keys.batteryShowCharged: true,
+            Keys.batteryLowAlerts: true,
         ])
         style = IslandStylePreference(rawValue: defaults.string(forKey: Keys.style) ?? "") ?? .auto
         peekOnTrackChange = defaults.bool(forKey: Keys.peekOnTrackChange)
@@ -94,5 +113,8 @@ final class AppSettings {
         showVirtualDevices = defaults.bool(forKey: Keys.showVirtualDevices)
         peekOnRouteChange = defaults.bool(forKey: Keys.peekOnRouteChange)
         replaceSystemHUD = defaults.bool(forKey: Keys.replaceSystemHUD)
+        batteryShowPower = defaults.bool(forKey: Keys.batteryShowPower)
+        batteryShowCharged = defaults.bool(forKey: Keys.batteryShowCharged)
+        batteryLowAlerts = defaults.bool(forKey: Keys.batteryLowAlerts)
     }
 }
