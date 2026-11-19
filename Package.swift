@@ -9,10 +9,17 @@ let package = Package(
             name: "DynamicIsland",
             path: "Sources/DynamicIsland",
             linkerSettings: [
-                // Embed Info.plist in the binary (bundle ID + Automation prompt text).
+                // Embed Info.plist in the binary (bundle ID + permission prompt text).
+                // Debug builds get their own ID (local.dynamicisland.dev) so testing
+                // never resets the installed app's Calendar / Accessibility approval.
                 .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT",
                               "-Xlinker", "__info_plist",
-                              "-Xlinker", Context.packageDirectory + "/Support/Info.plist"]),
+                              "-Xlinker", Context.packageDirectory + "/Support/Info.plist"],
+                             .when(configuration: .release)),
+                .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT",
+                              "-Xlinker", "__info_plist",
+                              "-Xlinker", Context.packageDirectory + "/Support/Info-dev.plist"],
+                             .when(configuration: .debug)),
             ]
         )
     ],

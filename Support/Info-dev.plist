@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>local.dynamicisland.dev</string>
+    <key>CFBundleName</key>
+    <string>Dynamic Island Dev</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Dynamic Island shows your next meeting, a countdown and a Join button in the notch.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>Dynamic Island shows your next meeting, a countdown and a Join button in the notch.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Dynamic Island brings the browser tab that is playing media to the front when you click it.</string>
+</dict>
+</plist>
