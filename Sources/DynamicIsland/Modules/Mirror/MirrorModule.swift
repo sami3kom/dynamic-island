@@ -118,21 +118,39 @@ private struct MirrorCard: View {
 private struct CameraPreview: NSViewRepresentable {
     let session: AVCaptureSession
 
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        view.wantsLayer = true
-        let layer = AVCaptureVideoPreviewLayer(session: session)
-        layer.videoGravity = .resizeAspectFill
-        layer.connection?.automaticallyAdjustsVideoMirroring = false
-        layer.connection?.isVideoMirrored = false
-        view.layer = layer
-        return view
+    func makeNSView(context: Context) -> PreviewView { PreviewView(session: session) }
+    func updateNSView(_ nsView: PreviewView, context: Context) { nsView.applyOrientation() }
+}
+
+/// Hosts the preview layer and forces the true (unflipped) camera view.
+/// The layer's connection only exists once the session runs, so the setting
+/// is applied when it starts and again on every layout.
+final class PreviewView: NSView {
+    private let preview: AVCaptureVideoPreviewLayer
+    private var observer: NSObjectProtocol?
+
+    init(session: AVCaptureSession) {
+        preview = AVCaptureVideoPreviewLayer(session: session)
+        super.init(frame: .zero)
+        wantsLayer = true
+        preview.videoGravity = .resizeAspectFill
+        layer = preview
+        observer = NotificationCenter.default.addObserver(forName: AVCaptureSession.didStartRunningNotification,
+                                                          object: session, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyOrientation() }
+        }
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
+
+    override func layout() {
+        super.layout()
+        applyOrientation()
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {
-        if let layer = nsView.layer as? AVCaptureVideoPreviewLayer, let c = layer.connection, c.isVideoMirroringSupported {
-            c.automaticallyAdjustsVideoMirroring = false
-            c.isVideoMirrored = false
-        }
+    func applyOrientation() {
+        guard let c = preview.connection, c.isVideoMirroringSupported else { return }
+        if c.automaticallyAdjustsVideoMirroring { c.automaticallyAdjustsVideoMirroring = false }
+        if c.isVideoMirrored { c.isVideoMirrored = false }
     }
 }
