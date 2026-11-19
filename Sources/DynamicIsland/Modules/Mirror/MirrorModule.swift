@@ -114,7 +114,7 @@ private struct MirrorCard: View {
     }
 }
 
-/// Mirrored live preview (like Photo Booth).
+/// Live preview, not flipped: you see yourself the way the camera (and a call) does.
 private struct CameraPreview: NSViewRepresentable {
     let session: AVCaptureSession
 
@@ -124,7 +124,7 @@ private struct CameraPreview: NSViewRepresentable {
         let layer = AVCaptureVideoPreviewLayer(session: session)
         layer.videoGravity = .resizeAspectFill
         layer.connection?.automaticallyAdjustsVideoMirroring = false
-        layer.connection?.isVideoMirrored = true
+        layer.connection?.isVideoMirrored = false
         view.layer = layer
         return view
     }
@@ -132,7 +132,7 @@ private struct CameraPreview: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {
         if let layer = nsView.layer as? AVCaptureVideoPreviewLayer, let c = layer.connection, c.isVideoMirroringSupported {
             c.automaticallyAdjustsVideoMirroring = false
-            c.isVideoMirrored = true
+            c.isVideoMirrored = false
         }
     }
 }
