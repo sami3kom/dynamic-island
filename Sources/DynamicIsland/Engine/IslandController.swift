@@ -76,8 +76,19 @@ final class IslandController {
                          compactSide: compactSide, peekStyle: announcer?.peekStyle ?? .rich)
     }
 
-    /// Compact slot width for the active module (symmetric around the notch).
-    var compactSide: CGFloat { activeModule?.compactSideWidth ?? metrics.compactSide }
+    /// Width of each content slot beside the notch (the module's own size).
+    var slotWidth: CGFloat {
+        activeModule.map { $0.compactSideWidth ?? metrics.compactSide } ?? 0
+    }
+    /// Room for the privacy dot inside the island's right end (mirrored on
+    /// the left so the island stays centered on the camera).
+    var accessoryColumn: CGFloat { hasAccessory ? 14 : 0 }
+    /// Each compact side of the shape: slot + dot column.
+    var compactSide: CGFloat {
+        let side = slotWidth + accessoryColumn
+        return side > 0 ? side : metrics.compactSide
+    }
+    var hasAccessory: Bool { accessoryActive?() ?? false }
 
     var stylePreference: IslandStylePreference = AppSettings.shared.style {
         didSet { AppSettings.shared.style = stylePreference; rebuild() }
@@ -102,6 +113,18 @@ final class IslandController {
     /// Modules still allowed to appear while an app is in full screen
     /// (the volume / brightness HUD), decided by the app.
     @ObservationIgnored var showsInFullScreen: ((any IslandModule) -> Bool)?
+    /// Small indicator inside the island's right end (privacy dots).
+    @ObservationIgnored var accessory: (() -> AnyView?)?
+    @ObservationIgnored var accessoryActive: (() -> Bool)?
+
+    /// The accessory appeared / went away: re-rest at the right size.
+    func accessoryChanged() {
+        if state < .peek { setState(restingState) }
+        withAnimation(Motion.resize) { accessoryTick += 1 }
+        fitPanel()
+    }
+    /// Bumped to re-render when the accessory changes.
+    private(set) var accessoryTick = 0
     /// The island is stepping aside for a full-screen app.
     private(set) var isHiddenForFullScreen = false
 
@@ -198,7 +221,7 @@ final class IslandController {
         } else {
             let g = metrics.geometry(for: .compact, expandedContentHeight: 0, compactSide: compactSide)
             let bubble = (metrics.bubbleSize.width + metrics.bubbleGap) * 2
-            target = CGSize(width: g.size.width + bubble + 40, height: g.size.height + metrics.topInset + 24)
+            target = CGSize(width: g.size.width + bubble + 80, height: g.size.height + metrics.topInset + 24)
         }
         let apply = { [weak self] in
             guard let self, let panel = self.panel, let screen = self.screen else { return }
@@ -223,7 +246,7 @@ final class IslandController {
     // MARK: State machine
 
     private var restingState: IslandState {
-        activeModule == nil ? .collapsed : .compact
+        activeModule == nil && !hasAccessory ? .collapsed : .compact
     }
 
     func setState(_ newState: IslandState) {
@@ -473,6 +496,7 @@ final class IslandController {
                 let id = pages[target].id
                 // Faster swing → quicker landing, like the card keeps its momentum.
                 let response = max(0.26, min(0.48, 0.48 - Double(abs(velocity)) / 9000))
+                Haptics.tick()
                 DispatchQueue.main.async { [weak self] in
                     withAnimation(.spring(response: response, dampingFraction: 0.86)) {
                         self?.selectedModuleID = id

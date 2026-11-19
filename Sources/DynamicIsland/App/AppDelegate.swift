@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// Menu-bar-only app (no Dock icon). The status item holds Settings, Launch at
 /// Login, About and Quit; developer tools appear in debug builds (or with
@@ -13,6 +14,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let battery = BatteryModule()
     private let calendar = CalendarModule()
     private let shelf = ShelfModule()
+    private let timer = TimerModule()
+    private let mirror = MirrorModule()
+    private let privacy = PrivacyModule()
+    private let notifications = NotificationsModule()
+    private let focus = FocusModule()
+    private let keyboard = KeyboardBacklightModule()
+    private let downloads = DownloadsModule()
     private var statusItem: NSStatusItem?
     private var signalSources: [DispatchSourceSignal] = []
     private let settingsWindow = SettingsWindowController()
@@ -24,9 +32,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registry.register(demo)
         registry.register(nowPlaying)
         registry.register(calendar)
+        registry.register(timer)
         registry.register(shelf)
+        registry.register(mirror)
         registry.register(battery)
+        registry.register(downloads)
         registry.register(systemHUD)
+        registry.register(privacy)
+        registry.register(notifications)
+        registry.register(focus)
+        registry.register(keyboard)
         nowPlaying.start()
         systemHUD.controller = controller
         systemHUD.start()
@@ -35,6 +50,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         calendar.controller = controller
         calendar.start()
         shelf.start()
+        privacy.start()
+        notifications.start()
+        focus.start()
+        keyboard.start()
+        downloads.start()
+        controller.accessory = { [weak self] in
+            guard let self, self.privacy.showsDots else { return nil }
+            return AnyView(PrivacyDots(module: self.privacy))
+        }
+        controller.accessoryActive = { [weak self] in self?.privacy.showsDots ?? false }
+        privacy.onDotsChange = { [weak self] in self?.controller.accessoryChanged() }
         controller.fileDropModuleID = shelf.id
         controller.onFileDragChange = { [weak self] on in self?.shelf.setDropMode(on) }
         // Full-screen apps: the island steps aside, except for volume /
@@ -90,6 +116,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(debugShelf(_:)),
                            name: .init("dynamicisland.debug.shelf"), object: nil,
                            suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugTimer(_:)),
+                           name: .init("dynamicisland.debug.timer"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugDownloads(_:)),
+                           name: .init("dynamicisland.debug.downloads"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
         center.addObserver(self, selector: #selector(debugSwap),
                            name: .init("dynamicisland.debug.swapdemo"), object: nil,
                            suspensionBehavior: .deliverImmediately)
@@ -137,6 +169,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func debugVolumeHUD() { systemHUD.debugShow(.volume) }
     @objc private func debugBrightnessHUD() { systemHUD.debugShow(.brightness) }
     @objc private func debugSwap() { nowPlaying.debugFakePrevious() }
+    @objc private func debugTimer(_ note: Notification) {
+        switch note.object as? String {
+        case "stopwatch": timer.startStopwatch()
+        case "cancel": timer.cancel()
+        default: timer.startTimer(minutes: Int(note.object as? String ?? "1") ?? 1)
+        }
+    }
+    @objc private func debugDownloads(_ note: Notification) {
+        guard let path = note.object as? String else { return }
+        downloads.folder = URL(fileURLWithPath: path)
+        downloads.watch()
+    }
     @objc private func debugPage(_ note: Notification) {
         controller.page(note.object as? String == "prev" ? -1 : 1)
     }

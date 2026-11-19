@@ -114,6 +114,7 @@ final class NowPlayingModule: IslandModule {
     /// from outside, so their tab / window is brought forward instead.
     func swapToPrevious() {
         guard let prev = swapCandidate else { return }
+        Haptics.tick()
         lastUserAction = Date()
         swapping = Date()
         if isPlaying {
@@ -141,6 +142,9 @@ final class NowPlayingModule: IslandModule {
                                           artist: "Brandon Butch", artwork: nil)
         }
     }
+
+    /// Synced lyrics for the current track (shown in place of the album line).
+    let lyrics = LyricsProvider()
 
     /// Every app currently outputting sound (not just the "now playing" one).
     let audio = AudioActivityMonitor()
@@ -384,6 +388,12 @@ final class NowPlayingModule: IslandModule {
         updatePauseTimer()
 
         if wasActive != isActive { onActiveChange?() }
+
+        if AppSettings.shared.showLyrics, !isLive {
+            lyrics.load(title: title, artist: artist, duration: duration)
+        } else if lyrics.hasLyrics {
+            lyrics.clear()
+        }
 
         // Another app took over: remember the one it replaced (swapper), and
         // keep one source at a time if asked (only Spotify / Music can be paused

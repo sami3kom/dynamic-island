@@ -11,6 +11,17 @@ Two styles:
 
 States (same as iPhone): `collapsed` → `compact` (content left/right of the notch) → `expanded` (hover/click).
 
+## What it does
+| Card / activity | What you get |
+|---|---|
+| Now Playing | artwork, scrubbing, transport, synced lyrics (LRCLIB), volume and outputs on demand, source swapper |
+| Calendar | Today and Tomorrow columns, countdown, Join |
+| Timer | presets and a stopwatch; countdown in the band or the bubble |
+| Shelf | drop files on the notch, drag them out, AirDrop |
+| Mirror | camera preview (camera runs only while the card is open) |
+| Battery | percentage and state |
+| Banners | volume, brightness, keyboard backlight, charging, AirPods (with battery levels), notifications, Focus, downloads, camera / mic in use |
+
 ## Install (the real app)
 ```sh
 scripts/build-app.sh --install     # → Launchable/Dynamic Island.app (in this folder), then launches it

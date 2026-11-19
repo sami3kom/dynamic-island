@@ -92,7 +92,8 @@ final class SystemHUDModule: IslandModule {
     private func syncInterceptorFlags() {
         interceptor.flags = .init(enabled: settings.replaceSystemHUD,
                                   volumeControllable: output.canSetVolume,
-                                  brightnessAvailable: display.isAvailable)
+                                  brightnessAvailable: display.isAvailable,
+                                  keyboardAvailable: KeyboardBacklight.shared.isAvailable)
     }
 
     private func applyReplaceSetting(_ on: Bool) {
@@ -146,6 +147,10 @@ final class SystemHUDModule: IslandModule {
         case .mute:
             output.toggleMute()
             show(.volume, force: true)
+        case .keyboardUp, .keyboardDown:
+            let kb = KeyboardBacklight.shared
+            let dir: Float = { if case .keyboardUp = action { return 1 } else { return -1 } }()
+            kb.set(stepped(kb.level ?? 0, dir, fine: false))     // the backlight module shows the banner
         case .brightnessUp(let fine), .brightnessDown(let fine):
             let dir: Float = { if case .brightnessUp = action { return 1 } else { return -1 } }()
             display.set(stepped(display.brightness, dir, fine: fine))
@@ -167,9 +172,25 @@ final class SystemHUDModule: IslandModule {
 
     private func announce(_ device: AudioOutputManager.Device) {
         announcedDevice = device
+        routeBattery = nil
         kind = .route(device)
         onPeek?()
+        guard settings.showAirPodsBattery, [.airpods, .airpodsPro, .airpodsMax, .beats].contains(device.kind) else { return }
+        Task { [weak self] in
+            // Levels reach the system report a moment after connecting.
+            for delay in [0.0, 1.5] {
+                try? await Task.sleep(for: .seconds(delay))
+                if let levels = await AirPodsBattery.fetch(deviceName: device.name) {
+                    guard let self, self.announcedDevice?.id == device.id else { return }
+                    self.routeBattery = levels
+                    return
+                }
+            }
+        }
     }
+
+    /// AirPods levels for the connect banner (nil until known).
+    private(set) var routeBattery: AirPodsBattery.Levels?
 
     // MARK: Dev hooks
 
@@ -191,7 +212,7 @@ final class SystemHUDModule: IslandModule {
     func peekView() -> AnyView? {
         if case .route = kind {
             guard let d = announcedDevice else { return nil }
-            return AnyView(RoutePeek(device: d))
+            return AnyView(RoutePeek(device: d, battery: routeBattery))
         }
         return AnyView(HUDBanner(hud: self))
     }

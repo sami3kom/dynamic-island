@@ -137,6 +137,7 @@ private struct HUDSliderRow: View {
                         .onChanged { v in
                             guard enabled else { return }
                             let f = Float(min(max(v.location.x / w, 0), 1))
+                            if (f == 0 || f == 1), dragValue != f { Haptics.tick() }
                             dragValue = f
                             onChange(f)
                         }

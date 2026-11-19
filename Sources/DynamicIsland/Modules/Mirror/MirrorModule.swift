@@ -1,0 +1,122 @@
+import AVFoundation
+import AppKit
+import Observation
+import SwiftUI
+
+/// Mirror: a quick look at yourself before a call. The camera runs ONLY
+/// while this card is on screen (the green camera light tells the truth).
+@MainActor
+@Observable
+final class MirrorModule: IslandModule {
+    let id = "mirror"
+    let priority = 5
+    var isActive: Bool { false }
+    var pageTitle: String? { "Mirror" }
+    var isAvailableAsPage: Bool { AVCaptureDevice.default(for: .video) != nil }
+
+    @ObservationIgnored var onActiveChange: (() -> Void)?
+    @ObservationIgnored var onPeek: (() -> Void)?
+
+    func compactLeading() -> AnyView { AnyView(EmptyView()) }
+    func compactTrailing() -> AnyView { AnyView(EmptyView()) }
+    func expanded() -> AnyView { AnyView(MirrorCard()) }
+}
+
+/// Owns the capture session; started on appear, stopped on disappear.
+final class MirrorCamera: @unchecked Sendable {
+    let session = AVCaptureSession()
+    private let queue = DispatchQueue(label: "dynamicisland.mirror")
+    private var configured = false
+
+    func start() {
+        queue.async { [self] in
+            if !configured {
+                session.beginConfiguration()
+                session.sessionPreset = .high
+                if let device = AVCaptureDevice.default(for: .video),
+                   let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) {
+                    session.addInput(input)
+                }
+                session.commitConfiguration()
+                configured = true
+            }
+            if !session.isRunning { session.startRunning() }
+        }
+    }
+
+    func stop() {
+        queue.async { [self] in if session.isRunning { session.stopRunning() } }
+    }
+}
+
+private struct MirrorCard: View {
+    @State private var access = AVCaptureDevice.authorizationStatus(for: .video)
+    @State private var camera = MirrorCamera()
+
+    var body: some View {
+        Group {
+            switch access {
+            case .authorized:
+                CameraPreview(session: camera.session)
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .onAppear { camera.start() }
+                    .onDisappear { camera.stop() }
+            case .notDetermined:
+                prompt(text: "See yourself before a call", button: "Turn On Camera") {
+                    AVCaptureDevice.requestAccess(for: .video) { ok in
+                        DispatchQueue.main.async { access = ok ? .authorized : .denied }
+                    }
+                }
+            default:
+                prompt(text: "Camera access is off", button: "Open Settings") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func prompt(text: String, button: String, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: "camera")
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(.white.opacity(0.55))
+            Text(text)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+            Button(button, action: action)
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5, weight: .semibold))
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(Capsule().fill(.white.opacity(0.12)))
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 120)
+    }
+}
+
+/// Mirrored live preview (like Photo Booth).
+private struct CameraPreview: NSViewRepresentable {
+    let session: AVCaptureSession
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.wantsLayer = true
+        let layer = AVCaptureVideoPreviewLayer(session: session)
+        layer.videoGravity = .resizeAspectFill
+        layer.connection?.automaticallyAdjustsVideoMirroring = false
+        layer.connection?.isVideoMirrored = true
+        view.layer = layer
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        if let layer = nsView.layer as? AVCaptureVideoPreviewLayer, let c = layer.connection, c.isVideoMirroringSupported {
+            c.automaticallyAdjustsVideoMirroring = false
+            c.isVideoMirrored = true
+        }
+    }
+}

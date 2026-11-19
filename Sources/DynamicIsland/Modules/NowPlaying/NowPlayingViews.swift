@@ -107,14 +107,48 @@ struct NowPlayingPeek: View {
 /// "Connected / AirPods Pro", like the iPhone's headphone banner.
 struct RoutePeek: View {
     let device: AudioOutputManager.Device
+    var battery: AirPodsBattery.Levels? = nil
 
     var body: some View {
         RichBanner(title: device.name, subtitle: "Connected", titleFirst: false) {
             BannerGlyphTile(symbol: device.symbol)
         } accessory: {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 16))
-                .foregroundStyle(.green)
+            if let b = battery {
+                HStack(spacing: 8) {
+                    if let l = b.left { BatteryRing(label: "L", level: l) }
+                    if let r = b.right { BatteryRing(label: "R", level: r) }
+                    if let c = b.caseLevel { BatteryRing(label: "Case", level: c) }
+                    if b.left == nil, b.right == nil, let s = b.single { BatteryRing(label: "", level: s) }
+                }
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            } else {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 16))
+                    .foregroundStyle(.green)
+            }
+        }
+        .animation(.snappy, value: battery)
+    }
+}
+
+/// iPhone-style battery ring with the level inside, label under it.
+private struct BatteryRing: View {
+    let label: String
+    let level: Int
+    var body: some View {
+        let tint: Color = level <= 20 ? .red : .green
+        VStack(spacing: 1) {
+            ZStack {
+                Circle().stroke(tint.opacity(0.22), lineWidth: 2.5)
+                Circle().trim(from: 0, to: CGFloat(level) / 100)
+                    .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text("\(level)").font(.system(size: 8, weight: .bold).monospacedDigit())
+            }
+            .frame(width: 22, height: 22)
+            if !label.isEmpty {
+                Text(label).font(.system(size: 7.5, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+            }
         }
     }
 }
@@ -192,6 +226,8 @@ struct NowPlayingExpanded: View {
                     TrackInfoBlock(track: model.track,
                                    favorite: model.supportsFavorite ? model.isFavorite : nil,
                                    accent: model.accent,
+                                   thirdLine: settings.showLyrics && model.lyrics.hasLyrics
+                                       ? AnyView(LyricLine(model: model)) : nil,
                                    onFavorite: model.toggleFavorite)
                         .animation(.easeInOut(duration: 0.25), value: model.trackID)
                     Spacer(minLength: 0)
@@ -233,6 +269,32 @@ struct NowPlayingExpanded: View {
                 .help(model.repeatState == .off ? "Repeat off" : model.repeatState == .all ? "Repeat all" : "Repeat one")
         }
         .padding(.horizontal, 2)
+    }
+}
+
+// MARK: - Lyrics: one line, in place of the album
+
+/// The line being sung right now. Rolls up as the song moves on.
+private struct LyricLine: View {
+    let model: NowPlayingModule
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
+            let text = model.lyrics.line(at: model.elapsed(at: ctx.date))
+            ZStack(alignment: .leading) {
+                Text(text ?? "♪")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(text == nil ? 0.25 : 0.55))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .id(text ?? "")
+                    .transition(.asymmetric(insertion: .offset(y: 8).combined(with: .opacity),
+                                            removal: .offset(y: -8).combined(with: .opacity)))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .clipped()
+            .animation(.easeOut(duration: 0.3), value: text)
+        }
+        .help("Lyrics from LRCLIB")
     }
 }
 
@@ -378,6 +440,8 @@ private struct TrackInfoBlock: View {
     /// nil = player has no favorites (♥ hidden).
     var favorite: Bool? = nil
     var accent: Color = .white
+    /// Replaces the album line (synced lyrics), so the card never grows.
+    var thirdLine: AnyView? = nil
     var onFavorite: () -> Void = {}
 
     var body: some View {
@@ -404,7 +468,9 @@ private struct TrackInfoBlock: View {
                 MarqueeText(text: artist, font: .system(size: 12, weight: .medium),
                             color: .white.opacity(0.5))
             }
-            if let album = track.album {
+            if let thirdLine {
+                thirdLine
+            } else if let album = track.album {
                 MarqueeText(text: album, font: .system(size: 11, weight: .regular),
                             color: .white.opacity(0.32))
             }
@@ -465,6 +531,7 @@ private struct VolumeSlider: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { v in
                         let f = Float(min(max(v.location.x / w, 0), 1))
+                        if (f == 0 || f == 1), dragValue != f { Haptics.tick() }   // felt at the ends
                         dragValue = f
                         onChange(f)
                     }

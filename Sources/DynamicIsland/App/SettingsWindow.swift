@@ -136,6 +136,22 @@ private struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section {
+                Toggle("Camera and microphone dots", isOn: $settings.showPrivacyDots)
+                Toggle("Notifications in the island", isOn: $settings.showNotifications)
+                Toggle("Focus on and off", isOn: $settings.showFocus)
+                Toggle("Download progress", isOn: $settings.showDownloads)
+                Toggle("Keyboard backlight", isOn: $settings.showKeyboardBacklight)
+                Toggle("AirPods battery when they connect", isOn: $settings.showAirPodsBattery)
+                Toggle("Synced lyrics in the player", isOn: $settings.showLyrics)
+                Toggle("Trackpad haptics", isOn: $settings.haptics)
+            } header: {
+                Text("Live Activities")
+            } footer: {
+                Text("Notifications and Focus need Accessibility access. Lyrics come from LRCLIB (lrclib.net); only the song title, artist and length are sent.")
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Battery") {
                 Toggle("When the charger connects or disconnects", isOn: $settings.batteryShowPower)
                 Toggle("When fully charged", isOn: $settings.batteryShowCharged)

@@ -19,6 +19,7 @@ final class SystemKeyInterceptor: @unchecked Sendable {
     enum Action: Sendable {
         case volumeUp(fine: Bool), volumeDown(fine: Bool), mute
         case brightnessUp(fine: Bool), brightnessDown(fine: Bool)
+        case keyboardUp, keyboardDown
     }
 
     /// What the tap thread may decide on its own (set from the main thread).
@@ -26,6 +27,7 @@ final class SystemKeyInterceptor: @unchecked Sendable {
         var enabled = false
         var volumeControllable = true     // false on e.g. HDMI → let macOS handle it
         var brightnessAvailable = true
+        var keyboardAvailable = false
     }
 
     /// Called on the MAIN thread for every swallowed key-down.
@@ -142,6 +144,8 @@ final class SystemKeyInterceptor: @unchecked Sendable {
         case 7 where f.volumeControllable: action = .mute
         case 2 where f.brightnessAvailable: action = .brightnessUp(fine: fine)
         case 3 where f.brightnessAvailable: action = .brightnessDown(fine: fine)
+        case 21 where f.keyboardAvailable: action = .keyboardUp        // NX_KEYTYPE_ILLUMINATION_UP
+        case 22 where f.keyboardAvailable: action = .keyboardDown      // NX_KEYTYPE_ILLUMINATION_DOWN
         default: return pass       // media keys etc. → untouched
         }
         swallowed.insert(code)

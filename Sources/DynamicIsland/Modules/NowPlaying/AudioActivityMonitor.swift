@@ -36,7 +36,7 @@ final class AudioActivityMonitor {
     private func refresh() {
         var seen = Set<String>()
         var result: [Source] = []
-        for (pid, bid) in Self.outputtingProcesses() {
+        for (pid, bid) in Self.processes(running: kAudioProcessPropertyIsRunningOutput) {
             guard let app = Self.owningApp(pid: pid, bundleID: bid),
                   let appBID = app.bundleIdentifier,
                   appBID != Bundle.main.bundleIdentifier,
@@ -53,7 +53,7 @@ final class AudioActivityMonitor {
 
     /// Map an audio process (often a helper, e.g. "com.google.Chrome.helper")
     /// to the user-facing app.
-    private static func owningApp(pid: pid_t, bundleID: String) -> NSRunningApplication? {
+    static func owningApp(pid: pid_t, bundleID: String) -> NSRunningApplication? {
         if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular {
             return app
         }
@@ -71,7 +71,8 @@ final class AudioActivityMonitor {
         return nil
     }
 
-    private static func outputtingProcesses() -> [(pid_t, String)] {
+    /// Audio processes currently doing input (microphone) or output.
+    static func processes(running selector: AudioObjectPropertySelector) -> [(pid_t, String)] {
         var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList,
                                               mScope: kAudioObjectPropertyScopeGlobal,
                                               mElement: kAudioObjectPropertyElementMain)
@@ -83,7 +84,7 @@ final class AudioActivityMonitor {
 
         return ids.compactMap { id in
             var running: UInt32 = 0
-            guard read(id, kAudioProcessPropertyIsRunningOutput, &running), running == 1 else { return nil }
+            guard read(id, selector, &running), running == 1 else { return nil }
             var pid: pid_t = 0
             _ = read(id, kAudioProcessPropertyPID, &pid)
             var cfBID: Unmanaged<CFString>?

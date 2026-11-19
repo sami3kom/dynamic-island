@@ -12,6 +12,8 @@
     <string>Dynamic Island shows your next meeting, a countdown and a Join button in the notch.</string>
     <key>NSCalendarsUsageDescription</key>
     <string>Dynamic Island shows your next meeting, a countdown and a Join button in the notch.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>The Mirror card shows your camera so you can check yourself before a call. Nothing is recorded or sent anywhere.</string>
     <key>NSAppleEventsUsageDescription</key>
     <string>Dynamic Island brings the browser tab that is playing media to the front when you click it.</string>
 </dict>

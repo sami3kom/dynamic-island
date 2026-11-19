@@ -1,0 +1,82 @@
+import AppKit
+import ApplicationServices
+import Observation
+import SwiftUI
+
+/// Banner when a Focus (Do Not Disturb, Work, Sleep…) turns on or off.
+/// macOS shows a Focus item in the menu bar while one is on; we read it
+/// through Accessibility (the Focus database itself is locked away).
+@MainActor
+@Observable
+final class FocusModule: IslandModule {
+    let id = "focus"
+    let priority = 0
+    var isActive: Bool { false }
+    var isTransient: Bool { true }
+    var peekStyle: PeekStyle { .slim }
+    var peekDuration: TimeInterval? { 2.4 }
+
+    private(set) var isOn = false
+    private(set) var name: String?
+
+    @ObservationIgnored var onActiveChange: (() -> Void)?
+    @ObservationIgnored var onPeek: (() -> Void)?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var primed = false
+
+    func start() {
+        timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.poll() }
+        }
+    }
+
+    private func poll() {
+        guard AXIsProcessTrusted() else { return }
+        let (on, label) = Self.read()
+        defer { primed = true }
+        guard on != isOn || (on && label != name) else { return }
+        isOn = on
+        name = label
+        if primed, AppSettings.shared.showFocus { onPeek?() }
+    }
+
+    /// Focus menu-bar item of Control Center: present = a Focus is on.
+    private static func read() -> (Bool, String?) {
+        guard let cc = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.controlcenter").first else { return (false, nil) }
+        let app = AXUIElementCreateApplication(cc.processIdentifier)
+        var bar: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, "AXExtrasMenuBar" as CFString, &bar) == .success,
+              let barEl = bar else { return (false, nil) }
+        var kids: CFTypeRef?
+        AXUIElementCopyAttributeValue(barEl as! AXUIElement, kAXChildrenAttribute as CFString, &kids)
+        for item in (kids as? [AXUIElement]) ?? [] {
+            var ident: CFTypeRef?
+            AXUIElementCopyAttributeValue(item, kAXIdentifierAttribute as CFString, &ident)
+            guard let id = ident as? String, id.lowercased().contains("focus") else { continue }
+            var desc: CFTypeRef?
+            AXUIElementCopyAttributeValue(item, kAXDescriptionAttribute as CFString, &desc)
+            let d = (desc as? String).flatMap { $0.isEmpty ? nil : $0 }
+            return (true, d == "Focus" ? nil : d)
+        }
+        return (false, nil)
+    }
+
+    // MARK: Views
+
+    func compactLeading() -> AnyView { AnyView(EmptyView()) }
+    func compactTrailing() -> AnyView { AnyView(EmptyView()) }
+    func expanded() -> AnyView { AnyView(EmptyView()) }
+    func peekView() -> AnyView? { AnyView(FocusBanner(module: self)) }
+}
+
+private struct FocusBanner: View {
+    let module: FocusModule
+    var body: some View {
+        SlimBanner(symbol: module.isOn ? "moon.fill" : "moon",
+                   tint: module.isOn ? Color(red: 0.62, green: 0.55, blue: 1) : .white.opacity(0.7),
+                   title: module.isOn ? "Focus On" : "Focus Off",
+                   value: module.isOn ? module.name : nil) {
+            Color.clear
+        }
+    }
+}

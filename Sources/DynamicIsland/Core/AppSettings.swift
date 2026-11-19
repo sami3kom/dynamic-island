@@ -88,6 +88,40 @@ final class AppSettings {
         didSet { defaults.set(shelfEnabled, forKey: Keys.shelfEnabled) }
     }
 
+    // Extras
+    /// Trackpad ticks when cards land, sliders hit an end, timers finish.
+    var haptics: Bool {
+        didSet { defaults.set(haptics, forKey: Keys.haptics) }
+    }
+    /// Synced lyrics in the player (fetched from LRCLIB by title + artist).
+    var showLyrics: Bool {
+        didSet { defaults.set(showLyrics, forKey: Keys.showLyrics) }
+    }
+    /// Green / orange dots while the camera / microphone is in use.
+    var showPrivacyDots: Bool {
+        didSet { defaults.set(showPrivacyDots, forKey: Keys.showPrivacyDots) }
+    }
+    /// Mirror macOS notification banners in the island (needs Accessibility).
+    var showNotifications: Bool {
+        didSet { defaults.set(showNotifications, forKey: Keys.showNotifications) }
+    }
+    /// Banner when a Focus turns on or off (needs Accessibility).
+    var showFocus: Bool {
+        didSet { defaults.set(showFocus, forKey: Keys.showFocus) }
+    }
+    /// Download progress from the Downloads folder.
+    var showDownloads: Bool {
+        didSet { defaults.set(showDownloads, forKey: Keys.showDownloads) }
+    }
+    /// Banner when the keyboard backlight changes.
+    var showKeyboardBacklight: Bool {
+        didSet { defaults.set(showKeyboardBacklight, forKey: Keys.showKeyboardBacklight) }
+    }
+    /// AirPods battery levels in the connect banner.
+    var showAirPodsBattery: Bool {
+        didSet { defaults.set(showAirPodsBattery, forKey: Keys.showAirPodsBattery) }
+    }
+
     // Battery
     /// Charger connected / disconnected, Low Power Mode changes.
     var batteryShowPower: Bool {
@@ -108,6 +142,14 @@ final class AppSettings {
 
     private enum Keys {
         static let style = "style"
+        static let haptics = "haptics"
+        static let showLyrics = "showLyrics"
+        static let showPrivacyDots = "showPrivacyDots"
+        static let showNotifications = "showNotifications"
+        static let showFocus = "showFocus"
+        static let showDownloads = "showDownloads"
+        static let showKeyboardBacklight = "showKeyboardBacklight"
+        static let showAirPodsBattery = "showAirPodsBattery"
         static let display = "display"
         static let hideInFullScreen = "hideInFullScreen"
         static let hudInFullScreen = "hudInFullScreen"
@@ -133,6 +175,14 @@ final class AppSettings {
     private init() {
         defaults.register(defaults: [
             Keys.style: IslandStylePreference.auto.rawValue,
+            Keys.haptics: true,
+            Keys.showLyrics: true,
+            Keys.showPrivacyDots: true,
+            Keys.showNotifications: true,
+            Keys.showFocus: true,
+            Keys.showDownloads: true,
+            Keys.showKeyboardBacklight: true,
+            Keys.showAirPodsBattery: true,
             Keys.display: IslandDisplayChoice.notch.rawValue,
             Keys.hideInFullScreen: true,
             Keys.hudInFullScreen: true,
@@ -155,6 +205,14 @@ final class AppSettings {
             Keys.batteryLowAlerts: true,
         ])
         style = IslandStylePreference(rawValue: defaults.string(forKey: Keys.style) ?? "") ?? .auto
+        haptics = defaults.bool(forKey: Keys.haptics)
+        showLyrics = defaults.bool(forKey: Keys.showLyrics)
+        showPrivacyDots = defaults.bool(forKey: Keys.showPrivacyDots)
+        showNotifications = defaults.bool(forKey: Keys.showNotifications)
+        showFocus = defaults.bool(forKey: Keys.showFocus)
+        showDownloads = defaults.bool(forKey: Keys.showDownloads)
+        showKeyboardBacklight = defaults.bool(forKey: Keys.showKeyboardBacklight)
+        showAirPodsBattery = defaults.bool(forKey: Keys.showAirPodsBattery)
         display = IslandDisplayChoice(rawValue: defaults.string(forKey: Keys.display) ?? "") ?? .notch
         hideInFullScreen = defaults.bool(forKey: Keys.hideInFullScreen)
         hudInFullScreen = defaults.bool(forKey: Keys.hudInFullScreen)

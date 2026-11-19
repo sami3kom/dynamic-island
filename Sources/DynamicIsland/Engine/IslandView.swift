@@ -44,6 +44,8 @@ struct IslandView: View {
 
         ZStack(alignment: .top) {
             island(metrics: m, state: state, geometry: g)
+            // Privacy dots ride just outside the island's right edge, centered on the band.
+
             if state == .compact, let second = controller.secondaryModule, let mini = second.minimalView() {
                 SecondaryBubble(content: mini, size: m.bubbleSize, attached: m.style == .notch)
                     .id(second.id)
@@ -107,10 +109,10 @@ struct IslandView: View {
                         // Slots follow the wider shape, lined up with the banner's columns.
                         HStack(spacing: 0) {
                             (module?.compactLeading() ?? AnyView(EmptyView()))
-                                .frame(width: controller.compactSide, height: m.core.height)
+                                .frame(width: controller.slotWidth, height: m.core.height)
                             Spacer(minLength: m.compactCenterGap)
                             (module?.compactTrailing() ?? AnyView(EmptyView()))
-                                .frame(width: controller.compactSide, height: m.core.height)
+                                .frame(width: controller.slotWidth, height: m.core.height)
                         }
                         .padding(.horizontal, 5)
                         .transition(.opacity)
@@ -182,14 +184,23 @@ extension IslandView {
     /// The strip beside the camera: leading slot · notch gap · trailing slot.
     @ViewBuilder
     fileprivate func band(_ module: (any IslandModule)?, metrics m: IslandMetrics) -> some View {
+        let _ = controller.accessoryTick
+        let column = controller.accessoryColumn
+        let slot = module == nil ? max(0, controller.compactSide - column) : controller.slotWidth
         HStack(spacing: 0) {
+            Color.clear.frame(width: column)
             (module?.compactLeading() ?? AnyView(EmptyView()))
-                .frame(width: controller.compactSide, height: m.core.height)
+                .frame(width: slot, height: m.core.height)
                 .transition(.islandCompact(from: .trailing))
             Color.clear.frame(width: m.compactCenterGap)
             (module?.compactTrailing() ?? AnyView(EmptyView()))
-                .frame(width: controller.compactSide, height: m.core.height)
+                .frame(width: slot, height: m.core.height)
                 .transition(.islandCompact(from: .leading))
+            // Privacy dot lives inside the island's right end (like iOS).
+            ZStack {
+                if column > 0, let dots = controller.accessory?() { dots }
+            }
+            .frame(width: column, height: m.core.height, alignment: .leading)
         }
         .frame(maxWidth: .infinity)
     }
