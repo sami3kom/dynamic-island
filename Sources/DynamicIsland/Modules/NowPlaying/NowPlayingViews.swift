@@ -122,16 +122,15 @@ struct RoutePeek: View {
 // MARK: - Expanded
 
 /// One seamless card, no background color, no boxes:
-///   artwork · title / artist / album      (hover tints the text; click shows
-///                                          or minimizes the playing window)
+///   artwork · title / artist / album   🔈   (press dims the text like a
+///                                            pressed key; click shows or
+///                                            minimizes the playing window)
 ///   progress
 ///   transport
-///   🔈 ━━━━━━━━━━━━━━  MacBook Air ⌄      (output list opens right below)
+///   ── only when 🔈 is clicked: volume + outputs unfold here ──
 struct NowPlayingExpanded: View {
     let model: NowPlayingModule
-    @State private var headerHover = false
-    @State private var pressed = false
-    @State private var showDevices = false
+    @State private var showSound = false
     private var settings: AppSettings { AppSettings.shared }
 
     var body: some View {
@@ -141,9 +140,10 @@ struct NowPlayingExpanded: View {
                 .padding(.top, 12)
             controls
                 .padding(.top, 2)
-            if settings.showVolume, model.output.current != nil {
-                SoundSection(output: model.output, accent: model.accent, showDevices: $showDevices)
-                    .padding(.top, 8)
+            if showSound, settings.showVolume, model.output.current != nil {
+                SoundSection(output: model.output, accent: model.accent)
+                    .padding(.top, 10)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
             if settings.showAlsoPlaying, !model.otherSources.isEmpty {
                 AlsoPlayingRow(sources: model.otherSources)
@@ -166,42 +166,41 @@ struct NowPlayingExpanded: View {
     // MARK: Header: click → show / minimize the window that is playing
 
     private var header: some View {
-        Button {
-            withAnimation(.easeOut(duration: 0.1)) { pressed = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { pressed = false }
-            }
-            model.togglePlayingWindow()
-        } label: {
-            HStack(alignment: .center, spacing: 12) {
-                ArtworkView(image: model.artwork, size: 52, radius: 12)
-                    .islandMatched("artwork")
-                    .overlay(alignment: .bottomTrailing) {
-                        if let icon = model.appIcon {
-                            Image(nsImage: icon).resizable()
-                                .frame(width: 17, height: 17)
-                                .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
-                                .offset(x: 4, y: 4)
+        HStack(alignment: .center, spacing: 10) {
+            Button(action: model.togglePlayingWindow) {
+                HStack(alignment: .center, spacing: 12) {
+                    ArtworkView(image: model.artwork, size: 52, radius: 12)
+                        .islandMatched("artwork")
+                        .overlay(alignment: .bottomTrailing) {
+                            if let icon = model.appIcon {
+                                Image(nsImage: icon).resizable()
+                                    .frame(width: 17, height: 17)
+                                    .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+                                    .offset(x: 4, y: 4)
+                            }
                         }
-                    }
-                    .scaleEffect(pressed ? 0.94 : 1)
-                    .id(model.trackID)
-                    .transition(.asymmetric(insertion: .scale(scale: 0.85).combined(with: .opacity),
-                                            removal: .opacity))
+                        .id(model.trackID)
+                        .transition(.asymmetric(insertion: .scale(scale: 0.85).combined(with: .opacity),
+                                                removal: .opacity))
 
-                TrackInfoBlock(track: model.track,
-                               favorite: model.supportsFavorite ? model.isFavorite : nil,
-                               accent: model.accent,
-                               highlight: headerHover,
-                               onFavorite: model.toggleFavorite)
-                    .animation(.easeInOut(duration: 0.25), value: model.trackID)
-                Spacer(minLength: 0)
+                    TrackInfoBlock(track: model.track,
+                                   favorite: model.supportsFavorite ? model.isFavorite : nil,
+                                   accent: model.accent,
+                                   onFavorite: model.toggleFavorite)
+                        .animation(.easeInOut(duration: 0.25), value: model.trackID)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
+            .buttonStyle(PressDimStyle())
+            .help("Show or minimize \(model.appName ?? "the player")")
+
+            if settings.showVolume, let device = model.output.current {
+                SoundToggle(symbol: device.symbol, isOpen: showSound) {
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { showSound.toggle() }
+                }
+            }
         }
-        .buttonStyle(.plain)
-        .onHover { h in withAnimation(.easeInOut(duration: 0.22)) { headerHover = h } }
-        .help("Show or minimize \(model.appName ?? "the player")")
     }
 
     // MARK: Controls
@@ -233,23 +232,23 @@ struct NowPlayingExpanded: View {
 
 // MARK: - Sound: volume + output, at the bottom of the card
 
-/// 🔈 ━━━━━━━━━━━━━━━━  MacBook Air ⌄
-/// Clicking the device name unfolds the outputs right below (the card grows).
+/// Unfolds under the transport when the sound icon is clicked:
+///   🔈 ━━━━━━━━━━━━━━━━━━━━━  36
+///   💻 MacBook Air Speakers            ✓
+///   🎧 AirPods Pro                 Bluetooth
 private struct SoundSection: View {
     let output: AudioOutputManager
     let accent: Color
-    @Binding var showDevices: Bool
-    @State private var nameHover = false
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             HStack(spacing: 10) {
                 Button(action: output.toggleMute) {
                     Image(systemName: output.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                         .font(.system(size: 11, weight: .semibold))
                         .contentTransition(.symbolEffect(.replace))
                         .foregroundStyle(.white.opacity(output.isMuted ? 0.9 : 0.5))
-                        .frame(width: 18, height: 24)
+                        .frame(width: 20, height: 24)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -257,58 +256,58 @@ private struct SoundSection: View {
 
                 if output.canSetVolume {
                     VolumeSlider(value: output.isMuted ? 0 : output.volume) { output.setVolume($0) }
+                    Text("\(Int(((output.isMuted ? 0 : output.volume) * 100).rounded()))")
+                        .font(IslandType.value)
+                        .foregroundStyle(IslandType.secondary)
+                        .contentTransition(.numericText())
+                        .frame(width: 26, alignment: .trailing)
                 } else {
                     Text("Volume is set on the device")
                         .font(.system(size: 10.5))
                         .foregroundStyle(.white.opacity(0.4))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-
-                Button {
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) { showDevices.toggle() }
-                } label: {
-                    HStack(spacing: 5) {
-                        if let d = output.current {
-                            Image(systemName: d.symbol)
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .contentTransition(.symbolEffect(.replace))
-                            Text(d.name)
-                                .font(.system(size: 11, weight: .medium))
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                        }
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 8, weight: .bold))
-                            .rotationEffect(.degrees(showDevices ? 180 : 0))
-                    }
-                    .foregroundStyle(showDevices || nameHover || (output.current?.kind.isAnnounceable ?? false)
-                                     ? accent : .white.opacity(0.5))
-                    .frame(maxWidth: 130, alignment: .trailing)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .onHover { h in withAnimation(.easeInOut(duration: 0.2)) { nameHover = h } }
-                .help("Choose where sound plays")
             }
-
-            if showDevices {
-                VStack(spacing: 2) {
-                    ForEach(output.devices) { d in
-                        DeviceRow(device: d, isCurrent: d.id == output.currentID, accent: accent) {
-                            output.select(d)
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                                withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) { showDevices = false }
-                            }
-                        }
-                        .frame(height: 34)
-                    }
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
+            ForEach(output.devices) { d in
+                DeviceRow(device: d, isCurrent: d.id == output.currentID, accent: accent) { output.select(d) }
+                    .frame(height: 30)
             }
         }
         .padding(.horizontal, 2)
         .animation(.snappy, value: output.currentID)
+        .animation(.snappy(duration: 0.2), value: Int(output.volume * 100))
+    }
+}
+
+/// Where sound goes, as one quiet icon (the current output's glyph).
+private struct SoundToggle: View {
+    let symbol: String
+    let isOpen: Bool
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white.opacity(isOpen ? 0.95 : (hover ? 0.75 : 0.45)))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 30, height: 30)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(.easeInOut(duration: 0.15)) { hover = h } }
+        .help(isOpen ? "Hide volume and outputs" : "Volume and outputs")
+    }
+}
+
+/// Pressed = the content dims toward black for a moment, like a key going down.
+private struct PressDimStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.4 : 1)
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(.easeOut(duration: configuration.isPressed ? 0.08 : 0.22), value: configuration.isPressed)
     }
 }
 
@@ -323,9 +322,6 @@ private struct TrackInfoBlock: View {
     /// nil = player has no favorites (♥ hidden).
     var favorite: Bool? = nil
     var accent: Color = .white
-    /// Pointer over the header: the text takes the track's color (that's
-    /// the "this is clickable" cue, instead of a box).
-    var highlight = false
     var onFavorite: () -> Void = {}
 
     var body: some View {
@@ -350,11 +346,11 @@ private struct TrackInfoBlock: View {
             }
             if let artist = track.artist {
                 MarqueeText(text: artist, font: .system(size: 12, weight: .medium),
-                            color: highlight ? accent.opacity(0.85) : .white.opacity(0.62))
+                            color: .white.opacity(0.62))
             }
             if let album = track.album {
                 MarqueeText(text: album, font: .system(size: 11, weight: .regular),
-                            color: highlight ? accent.opacity(0.6) : .white.opacity(0.38))
+                            color: .white.opacity(0.38))
             }
         }
     }
@@ -362,7 +358,7 @@ private struct TrackInfoBlock: View {
     private var titleText: Text {
         var t = Text(track.title)
             .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(highlight ? accent : .white)
+            .foregroundStyle(.white)
         if let feat = track.featuring {
             t = t + Text("  feat. \(feat)")
                 .font(.system(size: 12, weight: .regular))

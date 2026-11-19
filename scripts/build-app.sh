@@ -6,8 +6,9 @@
 #
 # Signing: ad-hoc by default. macOS ties Accessibility / Automation approval to
 # the signature, and an ad-hoc signature changes on every build, so after a
-# rebuild you may have to re-approve. To avoid that, sign with a stable
-# identity: SIGN_IDENTITY="Your Certificate Name" scripts/build-app.sh
+# rebuild you may have to re-approve. To avoid that, run once
+# scripts/make-signing-identity.sh (picked up automatically), or pass
+# SIGN_IDENTITY="Your Certificate Name".
 set -euo pipefail
 cd "${0:A:h}/.."
 
@@ -16,6 +17,15 @@ EXEC="DynamicIsland"
 VERSION="1.0.0"
 BUILD=$(git rev-list --count HEAD 2>/dev/null || echo 1)
 IDENTITY="${SIGN_IDENTITY:--}"
+KEYCHAIN_ARGS=()
+# Stable local identity (scripts/make-signing-identity.sh) → approvals survive rebuilds.
+LOCAL_KC="$HOME/Library/Keychains/dynamicisland-signing.keychain-db"
+LOCAL_PW="$HOME/Library/Application Support/DynamicIslandSigning/pass"
+if [[ "$IDENTITY" == "-" && -f "$LOCAL_KC" && -f "$LOCAL_PW" ]]; then
+    security unlock-keychain -p "$(cat "$LOCAL_PW")" "$LOCAL_KC"
+    IDENTITY="Dynamic Island Local Signing"
+    KEYCHAIN_ARGS=(--keychain "$LOCAL_KC")
+fi
 DIST="dist"
 APP="$DIST/$APP_NAME.app"
 
@@ -57,8 +67,8 @@ cp -R Vendor/MediaRemoteAdapter/MediaRemoteAdapter.framework Vendor/MediaRemoteA
 cp THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/"
 
 echo "› Signing ($([[ $IDENTITY == - ]] && echo ad-hoc || echo $IDENTITY))"
-codesign --force --sign "$IDENTITY" "$APP/Contents/Resources/MediaRemoteAdapter/MediaRemoteAdapter.framework"
-codesign --force --sign "$IDENTITY" --identifier local.dynamicisland "$APP"
+codesign --force "${KEYCHAIN_ARGS[@]}" --sign "$IDENTITY" "$APP/Contents/Resources/MediaRemoteAdapter/MediaRemoteAdapter.framework"
+codesign --force "${KEYCHAIN_ARGS[@]}" --sign "$IDENTITY" --identifier local.dynamicisland "$APP"
 codesign --verify --strict "$APP"
 
 echo "✓ $APP ($VERSION, build $BUILD)"

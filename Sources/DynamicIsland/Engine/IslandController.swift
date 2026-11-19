@@ -238,7 +238,7 @@ final class IslandController {
         withAnimation(newState > state ? Motion.open : Motion.close) {
             state = newState
         }
-        if newState < .expanded { selectedModuleID = nil; pinnedModule = nil }   // next open starts on the active module
+        if newState < .expanded { selectedModuleID = nil; pinnedModule = nil; pageDrag = 0; isPaging = false }   // next open starts on the active module
         if newState != .peek, announcer != nil {
             announcer = nil
             applyVisibility()
@@ -401,6 +401,14 @@ final class IslandController {
 
     /// Two-finger horizontal swipe on the island → module.handleSwipe.
     private func handleScroll(_ e: NSEvent) {
+        // Open card + trackpad: the card follows your fingers sideways.
+        if isPaging || (state == .expanded && e.hasPreciseScrollingDeltas && e.phase == .began
+                        && abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY)
+                        && expandedModule?.consumesHorizontalScroll != true) {
+            handlePageScroll(e)
+            return
+        }
+        if state == .expanded, e.momentumPhase != [] { return }
         // Vertical → continuous control (volume). Mouse wheels report lines, not points.
         if abs(e.scrollingDeltaY) > abs(e.scrollingDeltaX) {
             var dy = e.scrollingDeltaY * (e.hasPreciseScrollingDeltas ? 1 : 8)
@@ -419,6 +427,60 @@ final class IslandController {
             if expandedModule?.consumesHorizontalScroll != true { page(dir == .left ? 1 : -1) }
         } else {
             activeModule?.handleSwipe(dir)
+        }
+    }
+
+    // MARK: Interactive paging
+
+    /// How far the open card is being dragged sideways (follows the fingers).
+    private(set) var pageDrag: CGFloat = 0
+    @ObservationIgnored private var isPaging = false
+    @ObservationIgnored private var pageSamples: [(t: TimeInterval, dx: CGFloat)] = []
+
+    private func handlePageScroll(_ e: NSEvent) {
+        if e.momentumPhase != [] { return }              // we animate the landing ourselves
+        let width = metrics.expandedWidth
+        let pages = switcherModules
+        let index = expandedModule.flatMap { cur in pages.firstIndex { $0.id == cur.id } } ?? 0
+        // Content follows the fingers whatever the scroll direction setting.
+        let dx = e.isDirectionInvertedFromDevice ? e.scrollingDeltaX : -e.scrollingDeltaX
+
+        switch e.phase {
+        case .began:
+            isPaging = true
+            pageSamples = []
+            fallthrough
+        case .changed:
+            // Rubber band past the first / last card.
+            let atEdge = (pageDrag + dx > 0 && index == 0) || (pageDrag + dx < 0 && index >= pages.count - 1)
+            pageDrag += atEdge ? dx * 0.25 : dx
+            pageDrag = max(-width, min(width, pageDrag))
+            pageSamples.append((e.timestamp, dx))
+            pageSamples.removeAll { e.timestamp - $0.t > 0.1 }
+        case .ended, .cancelled:
+            isPaging = false
+            let span = max((pageSamples.last?.t ?? 0) - (pageSamples.first?.t ?? 0), 0.016)
+            let velocity = pageSamples.reduce(0) { $0 + $1.dx } / span          // pt/s
+            // Where the swing would carry the card: distance plus momentum.
+            let projected = pageDrag + velocity * 0.18
+            var step = 0
+            if abs(projected) > width * 0.33 { step = projected < 0 ? 1 : -1 }
+            if abs(velocity) > 2600 { step *= 2 }                              // a strong swing skips one
+            let target = max(0, min(pages.count - 1, index + step))
+            if target != index, pages.indices.contains(target) {
+                pagesForward = target > index
+                let id = pages[target].id
+                DispatchQueue.main.async { [weak self] in
+                    withAnimation(Motion.page) {
+                        self?.selectedModuleID = id
+                        self?.pageDrag = 0
+                    }
+                }
+            } else {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) { pageDrag = 0 }
+            }
+        default:
+            break
         }
     }
 
