@@ -1,0 +1,86 @@
+import Foundation
+import Observation
+
+/// User preferences, persisted in UserDefaults (domain: local.dynamicisland).
+@MainActor
+@Observable
+final class AppSettings {
+    static let shared = AppSettings()
+
+    @ObservationIgnored private let defaults = UserDefaults.standard
+
+    // Appearance
+    var style: IslandStylePreference {
+        didSet { defaults.set(style.rawValue, forKey: Keys.style) }
+    }
+
+    // Peek
+    /// Peek when the next track starts on its own / another app takes over.
+    var peekOnTrackChange: Bool {
+        didSet { defaults.set(peekOnTrackChange, forKey: Keys.peekOnTrackChange) }
+    }
+    /// Peek when playback is controlled from outside the island
+    /// (keyboard media keys, headphones, Control Center).
+    var peekOnMediaKey: Bool {
+        didSet { defaults.set(peekOnMediaKey, forKey: Keys.peekOnMediaKey) }
+    }
+    /// Seconds the peek stays up.
+    var peekDuration: Double {
+        didSet { defaults.set(peekDuration, forKey: Keys.peekDuration) }
+    }
+
+    // Now Playing
+    /// Seconds paused before the island hides (0 = never).
+    var pauseHideDelay: Double {
+        didSet { defaults.set(pauseHideDelay, forKey: Keys.pauseHideDelay) }
+    }
+    var showVolume: Bool {
+        didSet { defaults.set(showVolume, forKey: Keys.showVolume) }
+    }
+    var showAlsoPlaying: Bool {
+        didSet { defaults.set(showAlsoPlaying, forKey: Keys.showAlsoPlaying) }
+    }
+    /// Show BlackHole, Teams Audio, Background Music… in the output picker.
+    var showVirtualDevices: Bool {
+        didSet { defaults.set(showVirtualDevices, forKey: Keys.showVirtualDevices) }
+    }
+    /// Peek when headphones / speakers connect (AirPods, Bluetooth, AirPlay).
+    var peekOnRouteChange: Bool {
+        didSet { defaults.set(peekOnRouteChange, forKey: Keys.peekOnRouteChange) }
+    }
+
+    private enum Keys {
+        static let style = "style"
+        static let peekOnTrackChange = "peekOnTrackChange"
+        static let peekOnMediaKey = "peekOnMediaKey"
+        static let peekDuration = "peekDuration"
+        static let pauseHideDelay = "pauseHideDelay"
+        static let showVolume = "showVolume"
+        static let showAlsoPlaying = "showAlsoPlaying"
+        static let showVirtualDevices = "showVirtualDevices"
+        static let peekOnRouteChange = "peekOnRouteChange"
+    }
+
+    private init() {
+        defaults.register(defaults: [
+            Keys.style: IslandStylePreference.auto.rawValue,
+            Keys.peekOnTrackChange: true,
+            Keys.peekOnMediaKey: true,
+            Keys.peekDuration: 3.2,
+            Keys.pauseHideDelay: 20.0,
+            Keys.showVolume: true,
+            Keys.showAlsoPlaying: true,
+            Keys.showVirtualDevices: false,
+            Keys.peekOnRouteChange: true,
+        ])
+        style = IslandStylePreference(rawValue: defaults.string(forKey: Keys.style) ?? "") ?? .auto
+        peekOnTrackChange = defaults.bool(forKey: Keys.peekOnTrackChange)
+        peekOnMediaKey = defaults.bool(forKey: Keys.peekOnMediaKey)
+        peekDuration = defaults.double(forKey: Keys.peekDuration)
+        pauseHideDelay = defaults.double(forKey: Keys.pauseHideDelay)
+        showVolume = defaults.bool(forKey: Keys.showVolume)
+        showAlsoPlaying = defaults.bool(forKey: Keys.showAlsoPlaying)
+        showVirtualDevices = defaults.bool(forKey: Keys.showVirtualDevices)
+        peekOnRouteChange = defaults.bool(forKey: Keys.peekOnRouteChange)
+    }
+}
