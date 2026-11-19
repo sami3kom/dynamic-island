@@ -99,6 +99,15 @@ private struct SettingsView: View {
                     .disabled(!settings.calendarEnabled)
             }
 
+            Section {
+                Toggle("File shelf", isOn: $settings.shelfEnabled)
+            } header: {
+                Text("Shelf")
+            } footer: {
+                Text("Drag files onto the notch to keep them for later or send them with AirDrop. Files stay where they are; the shelf only remembers them.")
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Battery") {
                 Toggle("When the charger connects or disconnects", isOn: $settings.batteryShowPower)
                 Toggle("When fully charged", isOn: $settings.batteryShowCharged)

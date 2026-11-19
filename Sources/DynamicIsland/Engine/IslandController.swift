@@ -13,6 +13,28 @@ final class IslandController {
     private(set) var state: IslandState = .collapsed
     private(set) var metrics: IslandMetrics
     private(set) var activeModule: (any IslandModule)?
+    /// Module picked in the expanded card's switcher (nil = the active one).
+    private(set) var selectedModuleID: String?
+    /// Provided by the registry: modules that can be switched to.
+    @ObservationIgnored var switcherSource: (() -> [any IslandModule])?
+
+    var switcherModules: [any IslandModule] { switcherSource?() ?? [] }
+
+    /// What the expanded card shows: the picked module, else the active one,
+    /// else the first switchable one (so hovering an idle notch is useful).
+    var expandedModule: (any IslandModule)? {
+        let options = switcherModules
+        if let id = selectedModuleID, let m = options.first(where: { $0.id == id }) ?? (activeModule?.id == id ? activeModule : nil) {
+            return m
+        }
+        return activeModule ?? options.first
+    }
+
+    func selectModule(_ id: String) {
+        guard id != expandedModule?.id else { return }
+        withAnimation(Motion.resize) { selectedModuleID = id }
+    }
+
     /// Natural height of the expanded module content (measured by the view).
     private(set) var expandedContentHeight: CGFloat = 96
 
@@ -132,6 +154,7 @@ final class IslandController {
         withAnimation(newState > state ? Motion.open : Motion.close) {
             state = newState
         }
+        if newState < .expanded { selectedModuleID = nil }   // next open starts on the active module
         fitPanel()
         updateMouseInteraction()
     }
@@ -167,6 +190,70 @@ final class IslandController {
         }
     }
 
+    // MARK: File drags (Shelf)
+
+    /// Module that receives file drags (the Shelf), set by the app.
+    @ObservationIgnored var fileDropModuleID: String?
+    /// Told when a file drag starts/stops being over the island.
+    @ObservationIgnored var onFileDragChange: ((Bool) -> Void)?
+    @ObservationIgnored private var dragChangeCount = 0
+    @ObservationIgnored private var isFileDragActive = false
+    @ObservationIgnored private var isFileDragOverIsland = false
+
+    /// A drag only counts as a FILE drag if the drag pasteboard changed since
+    /// the mouse went down (moving a window doesn't touch it) and holds files.
+    private func handleDragEvent(_ e: NSEvent) {
+        switch e.type {
+        case .leftMouseDown:
+            dragChangeCount = NSPasteboard(name: .drag).changeCount
+        case .leftMouseDragged:
+            if !isFileDragActive {
+                let pb = NSPasteboard(name: .drag)
+                guard pb.changeCount != dragChangeCount, pb.types?.contains(.fileURL) == true else { return }
+                isFileDragActive = true
+            }
+            guard let screen, let id = fileDropModuleID else { return }
+            // Generous zone around the notch so the island opens before you hit it.
+            let zone = CGRect(x: screen.frame.midX - 260, y: screen.frame.maxY - 120, width: 520, height: 120)
+            let over = zone.contains(NSEvent.mouseLocation) ||
+                metrics.screenRect(for: geometry, on: screen).contains(NSEvent.mouseLocation)
+            if over, !isFileDragOverIsland {
+                isFileDragOverIsland = true
+                panel?.ignoresMouseEvents = false
+                hoverTask?.cancel()
+                peekTask?.cancel()
+                selectedModuleID = id
+                setState(.expanded)
+                onFileDragChange?(true)
+            }
+        case .leftMouseUp:
+            endFileDrag()
+        default:
+            break
+        }
+    }
+
+    private func endFileDrag() {
+        guard isFileDragActive else { return }
+        isFileDragActive = false
+        let wasOver = isFileDragOverIsland
+        isFileDragOverIsland = false
+        onFileDragChange?(false)
+        guard wasOver, let screen else { return }
+        // Dropped or cancelled: close unless the pointer is resting on the island.
+        let inside = metrics.screenRect(for: geometry, on: screen).insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
+        isHovering = inside
+        if !inside {
+            hoverTask?.cancel()
+            hoverTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(0.8))
+                guard !Task.isCancelled, let self, !self.isHovering else { return }
+                self.setState(self.restingState)
+            }
+        }
+        updateMouseInteraction()
+    }
+
     // MARK: Hover, click-through, swipe
 
     private func installMonitors() {
@@ -180,6 +267,12 @@ final class IslandController {
             move(e); return e
         }) {
             monitors.append(l)
+        }
+        // File drags from other apps (Finder, browsers…).
+        if let d = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp], handler: { [weak self] e in
+            MainActor.assumeIsolated { self?.handleDragEvent(e) }
+        }) {
+            monitors.append(d)
         }
         // Scroll events only reach us while the cursor is over the island.
         if let s = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: { [weak self] e in
@@ -210,6 +303,7 @@ final class IslandController {
 
     private func updateMouseInteraction() {
         guard let screen, let panel else { return }
+        if isFileDragOverIsland { panel.ignoresMouseEvents = false; return }   // keep accepting the drop
         var hot = metrics.screenRect(for: geometry, on: screen)
         // Collapsed notch: also react on the menu-bar strip right beside it.
         if state == .collapsed { hot = hot.insetBy(dx: -8, dy: 0) }

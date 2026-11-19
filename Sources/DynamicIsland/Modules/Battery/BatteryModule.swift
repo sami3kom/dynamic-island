@@ -37,6 +37,8 @@ final class BatteryModule: IslandModule {
     static let compactDuration: TimeInterval = 2.6
 
     var compactSideWidth: CGFloat? { 80 }
+    var switcherSymbol: String? { "battery.75percent" }
+    var isAvailableInSwitcher: Bool { monitor.state.hasBattery }
     private var settings: AppSettings { AppSettings.shared }
 
     func start() {

@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let systemHUD = SystemHUDModule()
     private let battery = BatteryModule()
     private let calendar = CalendarModule()
+    private let shelf = ShelfModule()
     private var statusItem: NSStatusItem?
     private var signalSources: [DispatchSourceSignal] = []
     private let settingsWindow = SettingsWindowController()
@@ -21,9 +22,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.start()
         registry.register(demo)
         registry.register(nowPlaying)
-        registry.register(systemHUD)
-        registry.register(battery)
         registry.register(calendar)
+        registry.register(shelf)
+        registry.register(battery)
+        registry.register(systemHUD)
         nowPlaying.start()
         systemHUD.controller = controller
         systemHUD.start()
@@ -31,6 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         battery.start()
         calendar.controller = controller
         calendar.start()
+        shelf.start()
+        controller.fileDropModuleID = shelf.id
+        controller.onFileDragChange = { [weak self] on in self?.shelf.setDropMode(on) }
         buildStatusItem()
         installDebugHooks()
     }
@@ -67,6 +72,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(debugCalendar(_:)),
                            name: .init("dynamicisland.debug.calendar"), object: nil,
                            suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugShelf(_:)),
+                           name: .init("dynamicisland.debug.shelf"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
         center.addObserver(self, selector: #selector(debugCollapse),
                            name: .init("dynamicisland.debug.collapse"), object: nil,
                            suspensionBehavior: .deliverImmediately)
@@ -87,6 +95,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             calendar.debugInject(startingIn: Double(arg.dropFirst(6)) ?? 70)
         } else {
             calendar.debugAnnounce(arg)
+        }
+    }
+    @objc private func debugShelf(_ note: Notification) {
+        switch note.object as? String {
+        case "samples": shelf.debugAddSamples()
+        case "clear": shelf.clear()
+        case "dropmode": controller.selectModule(shelf.id); controller.setState(.expanded); shelf.setDropMode(true)
+        case "dropoff": shelf.setDropMode(false)
+        case "open": controller.setState(.expanded); controller.selectModule(shelf.id)
+        default: break
         }
     }
     @objc private func debugVolumeHUD() { systemHUD.debugShow(.volume) }

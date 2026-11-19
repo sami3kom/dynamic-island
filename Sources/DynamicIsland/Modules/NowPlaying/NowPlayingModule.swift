@@ -51,6 +51,8 @@ final class NowPlayingModule: IslandModule {
     private var pausedTooLong = false
 
     var isActive: Bool { title != nil && !pausedTooLong }
+    var switcherSymbol: String? { "music.note" }
+    var isAvailableInSwitcher: Bool { title != nil }
 
     /// Only show shuffle / repeat when the player can actually do them
     /// (reports them to macOS, or is scriptable like Spotify / Music).

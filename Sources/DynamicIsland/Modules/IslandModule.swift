@@ -19,6 +19,10 @@ protocol IslandModule: AnyObject {
     func expanded() -> AnyView
     /// Medium banner for system-initiated announcements. nil → no peek for this module.
     func peekView() -> AnyView?
+    /// Icon in the expanded card's module switcher (nil = not switchable).
+    var switcherSymbol: String? { get }
+    /// Whether its card can be opened from the switcher right now.
+    var isAvailableInSwitcher: Bool { get }
     /// Width of EACH compact side slot (they stay symmetric around the notch).
     /// nil → the default derived from the notch height.
     var compactSideWidth: CGFloat? { get }
@@ -35,6 +39,8 @@ extension IslandModule {
     func handleVerticalScroll(_ delta: CGFloat) {}
     func peekView() -> AnyView? { nil }
     var compactSideWidth: CGFloat? { nil }
+    var switcherSymbol: String? { nil }
+    var isAvailableInSwitcher: Bool { isActive }
 }
 
 /// Holds all modules and tells the controller which one should be shown.
@@ -47,7 +53,15 @@ final class ModuleRegistry {
         self.controller = controller
     }
 
+    /// Modules offered in the expanded card's switcher, in registration order.
+    var switcherModules: [any IslandModule] {
+        modules.filter { $0.switcherSymbol != nil && $0.isAvailableInSwitcher }
+    }
+
     func register(_ module: any IslandModule) {
+        if controller.switcherSource == nil {
+            controller.switcherSource = { [weak self] in self?.switcherModules ?? [] }
+        }
         module.onActiveChange = { [weak self] in self?.refresh() }
         module.onPeek = { [weak self, weak module] in
             guard let self, let module, self.controller.activeModule?.id == module.id else { return }

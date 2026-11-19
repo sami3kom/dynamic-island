@@ -52,7 +52,13 @@ private struct Look {
     var state: BatteryMonitor.State { module.monitor.state }
 
     var color: Color {
-        switch module.event {
+        // Opened from the switcher (no event showing): color by the live state.
+        guard module.isActive else {
+            if state.isLowPowerMode { return .yellow }
+            if state.isCharging || state.isCharged { return .green }
+            return state.percent <= 20 ? .red : .white
+        }
+        return switch module.event {
         case .charging, .charged: .green
         case .onHold: .green.opacity(0.75)
         case .lowPower(true): .yellow

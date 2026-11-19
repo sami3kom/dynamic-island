@@ -44,6 +44,8 @@ final class CalendarModule: IslandModule {
     }
 
     var isActive: Bool { current != nil }
+    var switcherSymbol: String? { "calendar" }
+    var isAvailableInSwitcher: Bool { settings.calendarEnabled }
 
     var compactSideWidth: CGFloat? { 84 }
 
