@@ -220,7 +220,6 @@ private struct SettingsView: View {
                     .disabled(!settings.showNotifications)
                 Toggle("Focus on and off", isOn: $settings.showFocus)
                 Toggle("Download progress", isOn: $settings.showDownloads)
-                Toggle("Keyboard backlight", isOn: $settings.showKeyboardBacklight)
                 Toggle("AirPods battery when they connect", isOn: $settings.showAirPodsBattery)
                 Toggle("Synced lyrics in the player", isOn: $settings.showLyrics)
                 Toggle("Trackpad haptics", isOn: $settings.haptics)

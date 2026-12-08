@@ -19,7 +19,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let privacy = PrivacyModule()
     private let notifications = NotificationsModule()
     private let focus = FocusModule()
-    private let keyboard = KeyboardBacklightModule()
     private let downloads = DownloadsModule()
     private let activities = LiveActivitiesModule()
     private var statusItem: NSStatusItem?
@@ -58,7 +57,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registry.register(privacy)
         registry.register(notifications)
         registry.register(focus)
-        registry.register(keyboard)
         nowPlaying.start()
         systemHUD.controller = controller
         systemHUD.start()
@@ -70,7 +68,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         privacy.start()
         notifications.start()
         focus.start()
-        keyboard.start()
         downloads.start()
         controller.accessory = { [weak self] in
             guard let self, self.privacy.showsDots else { return nil }

@@ -156,10 +156,6 @@ final class AppSettings {
     var showDownloads: Bool {
         didSet { defaults.set(showDownloads, forKey: Keys.showDownloads); Self.onModulesChange?() }
     }
-    /// Banner when the keyboard backlight changes.
-    var showKeyboardBacklight: Bool {
-        didSet { defaults.set(showKeyboardBacklight, forKey: Keys.showKeyboardBacklight) }
-    }
     /// AirPods battery levels in the connect banner.
     var showAirPodsBattery: Bool {
         didSet { defaults.set(showAirPodsBattery, forKey: Keys.showAirPodsBattery) }
@@ -200,7 +196,6 @@ final class AppSettings {
         static let showNotifications = "showNotifications"
         static let showFocus = "showFocus"
         static let showDownloads = "showDownloads"
-        static let showKeyboardBacklight = "showKeyboardBacklight"
         static let showAirPodsBattery = "showAirPodsBattery"
         static let display = "display"
         static let hideInFullScreen = "hideInFullScreen"
@@ -242,7 +237,6 @@ final class AppSettings {
             Keys.showNotifications: true,
             Keys.showFocus: true,
             Keys.showDownloads: true,
-            Keys.showKeyboardBacklight: true,
             Keys.showAirPodsBattery: true,
             Keys.display: IslandDisplayChoice.notch.rawValue,
             Keys.hideInFullScreen: true,
@@ -272,7 +266,6 @@ final class AppSettings {
         showNotifications = defaults.bool(forKey: Keys.showNotifications)
         showFocus = defaults.bool(forKey: Keys.showFocus)
         showDownloads = defaults.bool(forKey: Keys.showDownloads)
-        showKeyboardBacklight = defaults.bool(forKey: Keys.showKeyboardBacklight)
         showAirPodsBattery = defaults.bool(forKey: Keys.showAirPodsBattery)
         let saved = defaults.stringArray(forKey: Keys.pageOrder) ?? AppSettings.defaultPageOrder
         // Keep cards added in later versions, in their default spot.

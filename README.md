@@ -20,7 +20,7 @@ States (same as iPhone): `collapsed` → `compact` (content left/right of the no
 | Shelf | drop files on the notch, drag them out, AirDrop |
 | Mirror | camera preview (camera runs only while the card is open) |
 | Battery | percentage and state |
-| Banners | volume, brightness, keyboard backlight, charging, AirPods (with battery levels), notifications, Focus, downloads, camera / mic in use |
+| Banners | volume, brightness, charging, AirPods (with battery levels), notifications, Focus, downloads, camera / mic in use |
 
 ## Live Activities from anything
 Apps, scripts and Shortcuts can show something in progress (a ride, a bus, a delivery, a build):
@@ -75,4 +75,4 @@ references/  cloned upstream repos — study only, git-ignored
 ## Next steps
 1. **Tune feel**: record an iPhone island, compare frame-by-frame, adjust `IslandMetrics` / `Motion`.
 2. **Wiring (step 2)**: real modules — Now Playing (MediaRemote), battery (IOKit), HUD, calendar.
-3. Polish: gooey Metal morph, AirPods battery, keyboard backlight.
+3. Polish: gooey Metal morph, AirPods battery.

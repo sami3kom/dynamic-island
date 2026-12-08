@@ -160,7 +160,6 @@ final class SystemHUDModule: IslandModule {
             let kb = KeyboardBacklight.shared
             let dir: Float = { if case .keyboardUp = action { return 1 } else { return -1 } }()
             kb.set(stepped(kb.level ?? 0, dir, fine: false))
-            NotificationCenter.default.post(name: .keyboardBacklightChanged, object: nil)   // banner now
         case .brightnessUp(let fine), .brightnessDown(let fine):
             let dir: Float = { if case .brightnessUp = action { return 1 } else { return -1 } }()
             display.set(stepped(display.brightness, dir, fine: fine))
