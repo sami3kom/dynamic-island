@@ -29,13 +29,68 @@ final class MirrorModule: IslandModule {
 }
 
 /// Owns the capture session; started on appear, stopped on disappear.
+/// Also pauses whenever the Mac sleeps, the screen sleeps or locks (lid
+/// closed, user switched), and resumes on wake only if the card is still shown.
 final class MirrorCamera: @unchecked Sendable {
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "dynamicisland.mirror")
     private var configured = false
+    /// Queue-confined: the card is on screen.
+    private var wanted = false
+    /// Queue-confined: why the camera must stay off (Mac asleep, screen asleep,
+    /// session switched away, screen locked). Each clears on its own wake event.
+    private var pauseReasons: Set<String> = []
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+
+    init() {
+        let ws = NSWorkspace.shared.notificationCenter
+        let dist = DistributedNotificationCenter.default()
+        let pairs: [(NotificationCenter, String, Notification.Name, Notification.Name)] = [
+            (ws, "sleep", NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification),
+            (ws, "screen", NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification),
+            (ws, "session", NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification),
+            (dist, "lock", Notification.Name("com.apple.screenIsLocked"), Notification.Name("com.apple.screenIsUnlocked")),
+        ]
+        for (center, reason, pause, resume) in pairs {
+            observers.append((center, center.addObserver(forName: pause, object: nil, queue: nil) { [weak self] _ in
+                self?.setPaused(true, reason)
+            }))
+            observers.append((center, center.addObserver(forName: resume, object: nil, queue: nil) { [weak self] _ in
+                self?.setPaused(false, reason)
+            }))
+        }
+    }
+
+    deinit {
+        for (center, token) in observers { center.removeObserver(token) }
+        let session = session
+        queue.async { if session.isRunning { session.stopRunning() } }
+    }
 
     func start() {
         queue.async { [self] in
+            wanted = true
+            apply()
+        }
+    }
+
+    func stop() {
+        queue.async { [self] in
+            wanted = false
+            apply()
+        }
+    }
+
+    private func setPaused(_ value: Bool, _ reason: String) {
+        queue.async { [self] in
+            if value { pauseReasons.insert(reason) } else { pauseReasons.remove(reason) }
+            apply()
+        }
+    }
+
+    /// Runs the camera exactly when the card is shown and the Mac is awake.
+    private func apply() {
+        if wanted && pauseReasons.isEmpty {
             if !configured {
                 session.beginConfiguration()
                 session.sessionPreset = .high
@@ -47,11 +102,9 @@ final class MirrorCamera: @unchecked Sendable {
                 configured = true
             }
             if !session.isRunning { session.startRunning() }
+        } else if session.isRunning {
+            session.stopRunning()
         }
-    }
-
-    func stop() {
-        queue.async { [self] in if session.isRunning { session.stopRunning() } }
     }
 }
 
