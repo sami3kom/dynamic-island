@@ -122,6 +122,8 @@ final class IslandController {
     @ObservationIgnored private var lastPressureStage = 0
     /// Force click on the island (set by the app: play / pause).
     @ObservationIgnored var onForceClick: (() -> Void)?
+    /// The gear in the open island's header (set by the app: open Settings).
+    @ObservationIgnored var onOpenSettings: (() -> Void)?
 
     // MARK: Full screen
 

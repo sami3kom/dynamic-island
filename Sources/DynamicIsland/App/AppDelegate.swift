@@ -74,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return AnyView(PrivacyDots(module: self.privacy))
         }
         controller.contextMenu = { [weak self] in self?.islandMenu() ?? NSMenu() }
+        controller.onOpenSettings = { [weak self] in self?.openSettings() }
         controller.onForceClick = { [weak self] in
             guard let self, self.nowPlaying.title != nil else { return }
             self.nowPlaying.send(.togglePlayPause)

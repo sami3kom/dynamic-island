@@ -142,7 +142,8 @@ struct IslandView: View {
                     Color.clear
                     if m.style == .notch {
                         PageHeader(title: current?.cardTitle, pages: options.map(\.id),
-                                   selectedID: current?.id, notchWidth: m.core.width) {
+                                   selectedID: current?.id, notchWidth: m.core.width,
+                                   onSettings: { controller.onOpenSettings?() }) {
                             controller.selectModule($0)
                         }
                     }
@@ -152,7 +153,8 @@ struct IslandView: View {
                 VStack(spacing: 10) {
                     if m.style != .notch {
                         PageHeader(title: current?.cardTitle, pages: options.map(\.id),
-                                   selectedID: current?.id, notchWidth: 0) {
+                                   selectedID: current?.id, notchWidth: 0,
+                                   onSettings: { controller.onOpenSettings?() }) {
                             controller.selectModule($0)
                         }
                     }
@@ -231,6 +233,7 @@ private struct PageHeader: View {
     let pages: [String]
     let selectedID: String?
     let notchWidth: CGFloat
+    let onSettings: () -> Void
     let onSelect: (String) -> Void
 
     var body: some View {
@@ -256,10 +259,34 @@ private struct PageHeader: View {
                 if pages.count > 1 {
                     PageDots(pages: pages, selectedID: selectedID, onSelect: onSelect)
                 }
+                SettingsGear(action: onSettings)
+                    .padding(.leading, pages.count > 1 ? 6 : 0)
             }
             .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 2)
+    }
+}
+
+/// Settings, tucked after the page dots: as faint as an unselected dot,
+/// it brightens under the pointer.
+private struct SettingsGear: View {
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Image(systemName: "gearshape.fill")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(.white.opacity(hover ? 0.85 : 0.28))
+            .padding(4)                    // bigger target, same look
+            .contentShape(Rectangle())
+            .onTapGesture(perform: action)
+            .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
+            .help("Settings")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Settings")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { action() }
     }
 }
 

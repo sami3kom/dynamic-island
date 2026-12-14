@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Settings window (menu bar icon → Settings…, or ⌘,).
+/// Settings window (gear on the open island, menu bar icon → Settings…, two-finger click menu, or ⌘,).
 @MainActor
 final class SettingsWindowController {
     private var window: NSWindow?
@@ -21,22 +21,18 @@ final class SettingsWindowController {
     }
 }
 
-/// One card in the order list: on/off, and up / down.
+/// One card in the order list: a grip to drag it, and on/off.
 private struct CardRow: View {
     let name: String
     @Binding var isOn: Bool
-    let canMoveUp: Bool
-    let canMoveDown: Bool
-    let move: (Int) -> Void
 
     var body: some View {
-        HStack {
+        HStack(spacing: 10) {
+            Image(systemName: "line.3.horizontal")
+                .foregroundStyle(.tertiary)
+                .help("Drag to reorder")
+                .accessibilityHidden(true)
             Toggle(name, isOn: $isOn)
-            Spacer()
-            Button { move(-1) } label: { Image(systemName: "chevron.up") }
-                .buttonStyle(.borderless).disabled(!canMoveUp)
-            Button { move(1) } label: { Image(systemName: "chevron.down") }
-                .buttonStyle(.borderless).disabled(!canMoveDown)
         }
     }
 }
@@ -57,6 +53,12 @@ private struct SettingsView: View {
 
     let controller: IslandController
     @Bindable private var settings = AppSettings.shared
+
+    private func moveCard(from i: Int, by delta: Int) {
+        let j = i + delta
+        guard settings.pageOrder.indices.contains(j) else { return }
+        withAnimation(.snappy) { settings.pageOrder.swapAt(i, j) }
+    }
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
 
     var body: some View {
@@ -115,18 +117,18 @@ private struct SettingsView: View {
                                           set: { on in
                                               if on { settings.hiddenPages.removeAll { $0 == id } }
                                               else if !settings.hiddenPages.contains(id) { settings.hiddenPages.append(id) }
-                                          }),
-                            canMoveUp: i > 0, canMoveDown: i < settings.pageOrder.count - 1,
-                            move: { delta in
-                                var o = settings.pageOrder
-                                o.swapAt(i, i + delta)
-                                withAnimation(.snappy) { settings.pageOrder = o }
-                            })
+                                          }))
+                    // Keyboard / VoiceOver users can still move a card without dragging.
+                    .accessibilityAction(named: "Move Up") { moveCard(from: i, by: -1) }
+                    .accessibilityAction(named: "Move Down") { moveCard(from: i, by: 1) }
+                }
+                .onMove { from, to in
+                    withAnimation(.snappy) { settings.pageOrder.move(fromOffsets: from, toOffset: to) }
                 }
             } header: {
                 Text("Cards")
             } footer: {
-                Text("Swipe with two fingers on the open island to move between cards. With Smart order, music that's playing, a running timer, a meeting coming up or files on the shelf jump to the front; the rest follow your order.")
+                Text("Drag a card to change its place. Swipe with two fingers on the open island to move between cards. With Smart order, music that's playing, a running timer, a meeting coming up or files on the shelf jump to the front; the rest follow your order.")
                     .foregroundStyle(.secondary)
             }
 
