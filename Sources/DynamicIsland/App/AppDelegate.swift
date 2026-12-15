@@ -191,6 +191,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(openSettings),
                            name: .init("dynamicisland.debug.settings"), object: nil,
                            suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugClaudeSound(_:)),
+                           name: .init("dynamicisland.debug.claude_sound"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
         center.addObserver(self, selector: #selector(debugClaudeAnswer(_:)),
                            name: .init("dynamicisland.debug.claude_answer"), object: nil,
                            suspensionBehavior: .deliverImmediately)
@@ -262,6 +265,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         downloads.folder = URL(fileURLWithPath: path)
         downloads.watch()
     }
+    /// Plays a Claude cue: done | needs.
+    @objc private func debugClaudeSound(_ note: Notification) {
+        ClaudeSounds.play(note.object as? String == "needs" ? .needs : .done)
+    }
+
     /// Presses a button on the waiting Claude prompt: allow | always | deny | terminal | next | <option label>.
     @objc private func debugClaudeAnswer(_ note: Notification) {
         guard let r = claude.requests.first, let what = note.object as? String else { return }

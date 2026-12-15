@@ -89,7 +89,7 @@ final class ClaudeCodeModule: IslandModule {
         if requests.first?.id != oldFirst { draftAnswers = [:]; questionIndex = 0 }
         if enabled && arrived {
             // The island opens on the prompt itself, so no banner: just the sound.
-            if AppSettings.shared.claudeSound { NSSound(named: "Funk")?.play() }
+            if AppSettings.shared.claudeSound { ClaudeSounds.play(.needs) }
             Haptics.tap()
         }
         if arrived || (oldFirst != nil && requests.isEmpty) { onRequestsChange?(!requests.isEmpty) }
@@ -98,6 +98,11 @@ final class ClaudeCodeModule: IslandModule {
         if enabled, let event = Self.event(old: old, new: new),
            !(event.kind == .needsYou && !requests.isEmpty) {
             announce(event)
+        }
+        // Finish chime, even when the banner is off (Claude Island's "done" cue).
+        if enabled, AppSettings.shared.claudeDoneSound,
+           new.contains(where: { $0.status == .idle && old[$0.id]?.status == .busy }) {
+            ClaudeSounds.play(.done)
         }
         if isActive != wasActive {
             wasActive = isActive
@@ -122,7 +127,7 @@ final class ClaudeCodeModule: IslandModule {
     private func announce(_ a: Announcement) {
         announcement = a
         if a.kind == .needsYou {
-            if AppSettings.shared.claudeSound { NSSound(named: "Funk")?.play() }
+            if AppSettings.shared.claudeSound { ClaudeSounds.play(.needs) }
             Haptics.tap()
         } else {
             Haptics.tick()

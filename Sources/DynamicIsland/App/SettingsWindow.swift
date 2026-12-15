@@ -179,6 +179,10 @@ private struct SettingsView: View {
                 Picker("Size", selection: $settings.islandSize) {
                     ForEach(IslandSize.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                Picker("Second activity", selection: $settings.bubbleOnLeft) {
+                    Text("Left of the island").tag(true)
+                    Text("Right of the island").tag(false)
+                }
                 Toggle("Open when the pointer rests on the island", isOn: $settings.openOnHover)
                 Picker("Opening speed", selection: $settings.hoverSpeed) {
                     ForEach(HoverSpeed.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -223,6 +227,8 @@ private struct SettingsView: View {
                 Toggle("Sound when a chat needs you", isOn: $settings.claudeSound)
                     .disabled(!settings.showClaudeCode)
                 Toggle("Banner when a chat finishes", isOn: $settings.claudeDoneBanner)
+                    .disabled(!settings.showClaudeCode)
+                Toggle("Sound when a chat finishes", isOn: $settings.claudeDoneSound)
                     .disabled(!settings.showClaudeCode)
             } header: {
                 Text("Claude Code")

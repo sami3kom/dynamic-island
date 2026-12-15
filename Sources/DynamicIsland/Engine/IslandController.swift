@@ -337,7 +337,8 @@ final class IslandController {
         guard let screen, secondaryModule != nil, state == .compact else { return nil }
         let island = metrics.screenRect(for: geometry, on: screen)
         let b = metrics.bubbleSize
-        return CGRect(x: island.maxX + metrics.bubbleGap, y: screen.frame.maxY - metrics.topInset - b.height,
+        let x = AppSettings.shared.bubbleOnLeft ? island.minX - metrics.bubbleGap - b.width : island.maxX + metrics.bubbleGap
+        return CGRect(x: x, y: screen.frame.maxY - metrics.topInset - b.height,
                       width: b.width, height: b.height)
     }
 

@@ -5,7 +5,7 @@ https://github.com/MedRu/claude-island
 
 Ported to Swift in this project: how Claude Code chats are read from Claude Code's
 local files (session status, transcript title / tool / context, plan limits) in
-`Modules/ClaudeCode/`.
+`Modules/ClaudeCode/`, and its synthesised sound cues (`ClaudeSounds.swift`).
 
 ```
 MIT License

@@ -172,6 +172,15 @@ final class AppSettings {
     var claudeSound: Bool {
         didSet { defaults.set(claudeSound, forKey: Keys.claudeSound) }
     }
+    /// Chime when a Claude chat finishes.
+    var claudeDoneSound: Bool {
+        didSet { defaults.set(claudeDoneSound, forKey: Keys.claudeDoneSound) }
+    }
+    /// The second activity's bubble sits left of the island (keeps the
+    /// menu bar icons on the right uncovered) or right of it.
+    var bubbleOnLeft: Bool {
+        didSet { defaults.set(bubbleOnLeft, forKey: Keys.bubbleOnLeft); Self.onModulesChange?() }
+    }
     /// Banner when a Claude chat finishes its work.
     var claudeDoneBanner: Bool {
         didSet { defaults.set(claudeDoneBanner, forKey: Keys.claudeDoneBanner) }
@@ -220,6 +229,8 @@ final class AppSettings {
         static let claudeConnected = "claudeConnected"
         static let claudeNeedsYouBanner = "claudeNeedsYouBanner"
         static let claudeSound = "claudeSound"
+        static let claudeDoneSound = "claudeDoneSound"
+        static let bubbleOnLeft = "bubbleOnLeft"
         static let claudeDoneBanner = "claudeDoneBanner"
         static let showAirPodsBattery = "showAirPodsBattery"
         static let display = "display"
@@ -266,6 +277,8 @@ final class AppSettings {
             Keys.claudeConnected: false,
             Keys.claudeNeedsYouBanner: true,
             Keys.claudeSound: true,
+            Keys.claudeDoneSound: true,
+            Keys.bubbleOnLeft: true,
             Keys.claudeDoneBanner: true,
             Keys.showAirPodsBattery: true,
             Keys.display: IslandDisplayChoice.notch.rawValue,
@@ -300,6 +313,8 @@ final class AppSettings {
         claudeConnected = defaults.bool(forKey: Keys.claudeConnected)
         claudeNeedsYouBanner = defaults.bool(forKey: Keys.claudeNeedsYouBanner)
         claudeSound = defaults.bool(forKey: Keys.claudeSound)
+        claudeDoneSound = defaults.bool(forKey: Keys.claudeDoneSound)
+        bubbleOnLeft = defaults.bool(forKey: Keys.bubbleOnLeft)
         claudeDoneBanner = defaults.bool(forKey: Keys.claudeDoneBanner)
         showAirPodsBattery = defaults.bool(forKey: Keys.showAirPodsBattery)
         let saved = defaults.stringArray(forKey: Keys.pageOrder) ?? AppSettings.defaultPageOrder

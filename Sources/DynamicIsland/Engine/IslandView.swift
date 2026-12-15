@@ -47,14 +47,18 @@ struct IslandView: View {
             // Privacy dots ride just outside the island's right edge, centered on the band.
 
             if state == .compact, let second = controller.secondaryModule, let mini = second.minimalView() {
+                // Left by default: the menu bar icons on the right stay uncovered.
+                let left = AppSettings.shared.bubbleOnLeft
+                let side: CGFloat = left ? -1 : 1
+                let anchor: UnitPoint = left ? .trailing : .leading
                 SecondaryBubble(content: mini, size: m.bubbleSize, attached: m.style == .notch)
                     .id(second.id)
-                    .offset(x: g.size.width / 2 + m.bubbleGap + m.bubbleSize.width / 2)
+                    .offset(x: side * (g.size.width / 2 + m.bubbleGap + m.bubbleSize.width / 2))
                     .transition(.asymmetric(
-                        insertion: .scale(scale: 0.4, anchor: .leading).combined(with: .opacity)
-                            .combined(with: .offset(x: -m.bubbleSize.width)),
-                        removal: .scale(scale: 0.4, anchor: .leading).combined(with: .opacity)
-                            .combined(with: .offset(x: -m.bubbleSize.width))))
+                        insertion: .scale(scale: 0.4, anchor: anchor).combined(with: .opacity)
+                            .combined(with: .offset(x: -side * m.bubbleSize.width)),
+                        removal: .scale(scale: 0.4, anchor: anchor).combined(with: .opacity)
+                            .combined(with: .offset(x: -side * m.bubbleSize.width))))
                     .onTapGesture {
                         controller.selectModule(second.id)
                         controller.setState(.expanded)
