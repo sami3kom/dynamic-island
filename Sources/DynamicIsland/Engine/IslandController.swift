@@ -273,6 +273,8 @@ final class IslandController {
 
     func setState(_ newState: IslandState, animation: Animation? = nil) {
         guard newState != state else { return }
+        // A card that waits for an answer (a Claude prompt) keeps the island open.
+        if state == .expanded, newState < .expanded, holdsOpen?() == true { return }
         // Opening while a banner shows → open the card of what is announced.
         if newState == .expanded, state == .peek, selectedModuleID == nil,
            let a = announcer, a.id != activeModule?.id {
@@ -291,6 +293,27 @@ final class IslandController {
         }
         fitPanel()
         updateMouseInteraction()
+    }
+
+    /// Something needs an answer: open on this card and stay open while
+    /// `holdsOpen` says so (hovering away, scrolling or clicking can't close it).
+    @ObservationIgnored var holdsOpen: (() -> Bool)?
+
+    func present(moduleID: String) {
+        hoverTask?.cancel()
+        peekTask?.cancel()
+        if state == .expanded {
+            selectModule(moduleID)
+        } else {
+            selectedModuleID = moduleID
+            setState(.expanded)
+        }
+    }
+
+    /// The answer was given: go back to rest unless the pointer is on the island.
+    func releaseHold() {
+        guard state == .expanded, !isHovering else { return }
+        setState(restingState)
     }
 
     func toggleExpanded() {

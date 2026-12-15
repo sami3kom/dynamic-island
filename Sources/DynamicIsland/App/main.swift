@@ -1,5 +1,9 @@
 import AppKit
 
+// Run by Claude Code as its status line or permission hook: do that job and
+// exit, before any app or lock setup.
+if ClaudeCLI.runIfRequested() { exit(0) }
+
 // One island at a time: a second copy (e.g. the .app while a dev build runs)
 // just exits. The lock is released by the OS when the process ends.
 let lockPath = NSTemporaryDirectory() + "local.dynamicisland.lock"

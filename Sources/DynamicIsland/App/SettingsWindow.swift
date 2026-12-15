@@ -146,6 +146,7 @@ private struct SettingsView: View {
     let controller: IslandController
     @Bindable private var settings = AppSettings.shared
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    @State private var claudeError: String?
 
     var body: some View {
         Form {
@@ -207,16 +208,26 @@ private struct SettingsView: View {
 
             Section {
                 Toggle("Show Claude Code chats", isOn: $settings.showClaudeCode)
+                Toggle("Connect to Claude Code", isOn: Binding(
+                    get: { settings.claudeConnected },
+                    set: { on in
+                        claudeError = on ? ClaudeSetup.connect() : ClaudeSetup.disconnect()
+                        settings.claudeConnected = on && claudeError == nil
+                    }))
+                    .disabled(!settings.showClaudeCode)
+                if let claudeError {
+                    Text(claudeError).font(.callout).foregroundStyle(.orange)
+                }
                 Toggle("Banner when a chat needs you", isOn: $settings.claudeNeedsYouBanner)
                     .disabled(!settings.showClaudeCode)
                 Toggle("Sound when a chat needs you", isOn: $settings.claudeSound)
-                    .disabled(!settings.showClaudeCode || !settings.claudeNeedsYouBanner)
+                    .disabled(!settings.showClaudeCode)
                 Toggle("Banner when a chat finishes", isOn: $settings.claudeDoneBanner)
                     .disabled(!settings.showClaudeCode)
             } header: {
                 Text("Claude Code")
             } footer: {
-                Text("The island wakes up while a chat works and goes back to sleep when none does. Click a chat to bring its terminal forward. Plan limits come from the Claude Island status line (keep the claude-island folder).")
+                Text("The island wakes up while a chat works and goes back to sleep when none does. Click a chat to bring its terminal forward. Connect adds the island's status line and permission hook to Claude Code's settings: your plan limits show on the card, and you can allow, deny or answer Claude's questions from the island. Your own status line keeps working. New chats pick it up.")
                     .foregroundStyle(.secondary)
             }
 

@@ -62,18 +62,14 @@ struct ClaudeLimits: Equatable, Sendable {
 ///   ~/.claude/sessions/<pid>.json         each running Claude: busy / idle / waiting
 ///   ~/.claude/projects/*/<session>.jsonl  transcript: title, current tool, context tokens
 ///   ~/.claude/island/<session>.json       status line JSON (plan limits, context size), saved by
-///                                         the Claude Island status line script
+///                                         our own status line command (ClaudeBridge)
+///   ~/.claude/island/requests/            prompts waiting for an answer (ClaudeBridge hook)
 /// Polls on its own queue: fast while a chat works, slow when nothing does.
 final class ClaudeCodeMonitor: @unchecked Sendable {
     /// Delivered on main.
-    var onUpdate: (@MainActor ([ClaudeChat], ClaudeLimits?) -> Void)?
+    var onUpdate: (@MainActor ([ClaudeChat], ClaudeLimits?, [ClaudeRequest]) -> Void)?
 
-    private let home: URL = {
-        if let dir = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"], !dir.isEmpty {
-            return URL(fileURLWithPath: (dir as NSString).expandingTildeInPath)
-        }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude")
-    }()
+    private let home = ClaudePaths.home
     private var sessionsDir: URL { home.appendingPathComponent("sessions") }
     private var projectsDir: URL { home.appendingPathComponent("projects") }
     private var statusDir: URL { home.appendingPathComponent("island") }
@@ -87,12 +83,19 @@ final class ClaudeCodeMonitor: @unchecked Sendable {
     private var limitsKey: [String] = []
     private var limits: ClaudeLimits?
     private var lastChats: [ClaudeChat] = []
+    private var lastRequests: [ClaudeRequest] = []
+    private var requestObserver: NSObjectProtocol?
 
     func start() {
         queue.async { [self] in
             guard timer == nil else { return }
             schedule(every: 1)
             tick()
+            // A hook announces a new prompt: show it at once, not at the next poll.
+            if requestObserver == nil {
+                requestObserver = DistributedNotificationCenter.default().addObserver(
+                    forName: ClaudePaths.requestNote, object: nil, queue: nil) { [weak self] _ in self?.refresh() }
+            }
         }
     }
 
@@ -121,14 +124,16 @@ final class ClaudeCodeMonitor: @unchecked Sendable {
     private func tick() {
         let chats = readChats()
         let lim = readLimits()
-        // Fast while something works, slower when chats only sit idle, slow when none run.
-        let busy = chats.contains { $0.status != .idle }
+        let requests = ClaudeRequests.read()
+        // Fast while something works or waits, slower when chats sit idle, slow when none run.
+        let busy = chats.contains { $0.status != .idle } || !requests.isEmpty
         schedule(every: busy ? 1 : (chats.isEmpty ? 4 : 2.5))
-        guard chats != lastChats || lim != limits || interval == 0 else { return }
+        guard chats != lastChats || lim != limits || requests.map(\.id) != lastRequests.map(\.id) else { return }
         lastChats = chats
         limits = lim
+        lastRequests = requests
         let callback = onUpdate
-        DispatchQueue.main.async { MainActor.assumeIsolated { callback?(chats, lim) } }
+        DispatchQueue.main.async { MainActor.assumeIsolated { callback?(chats, lim, requests) } }
     }
 
     // MARK: Sessions

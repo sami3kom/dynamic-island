@@ -19,6 +19,7 @@ States (same as iPhone): `collapsed` → `compact` (content left/right of the no
 | Timer | presets and a stopwatch; countdown in the band or the bubble |
 | Shelf | drop files on the notch, drag them out, AirDrop |
 | Mirror | camera preview (camera runs only while the card is open) |
+| Claude Code | wakes while a chat works, plan limits, every open chat; Allow / Deny and answers to Claude's questions right from the island |
 | Battery | percentage and state |
 | Banners | volume, brightness, charging, AirPods (with battery levels), notifications, Focus, downloads, camera / mic in use |
 
@@ -32,6 +33,23 @@ scripts/island-activity end bus "Arrived"
 or open a link: `dynamicisland://start?id=bus&title=Bus%2042&ends=480` (`update`, `end`, `clear`).
 `--ends` takes seconds, `8m`, `1h` or an ISO date; `--symbol` any SF Symbol; `--tint` a name or hex.
 iPhone Live Activities that macOS 26 shows in the menu bar are mirrored when available (experimental).
+
+## Claude Code
+The island follows your Claude Code chats from Claude Code's own local files (nothing is sent anywhere):
+a coral star turns in the band while a chat works, a banner says when one needs you or finishes, and the
+card shows your plan limits (session and week) and every open chat. Click a chat to bring its terminal forward.
+
+**Connect** (Settings, Claude Code, or `"Dynamic Island.app/Contents/MacOS/DynamicIsland" --claude-connect`)
+adds two things to `~/.claude/settings.json`, both run by the app's own binary (no script to install):
+- a status line command that saves Claude Code's status JSON (plan limits, context size) for the island,
+  then runs your own status line with the same input, so you still see it;
+- a `PermissionRequest` hook: when Claude asks to use a tool or asks you a question, the island opens on the
+  prompt with Allow / Deny (and Always Allow when Claude Code offers a rule) or the question's choices.
+  "Terminal" steps aside and lets the terminal ask. If the island is not running, the hook does nothing.
+
+A copy of your settings is kept once as `settings.json.bak-dynamic-island`; `--claude-disconnect` (or the
+switch) takes it all out again and gives your own status line back. Already open chats pick it up after a restart.
+Try it with `scripts/claude-live-test.command`.
 
 ## Install (the real app)
 ```sh

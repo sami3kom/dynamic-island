@@ -181,6 +181,17 @@ struct ClaudeExpanded: View {
     private let maxRows = 4
 
     var body: some View {
+        if let request = module.requests.first {
+            ClaudeRequestView(module: module, request: request)
+                .padding(.vertical, 4)
+                .id(request.id)
+                .transition(.opacity.combined(with: .scale(scale: 0.97)))
+        } else {
+            overview
+        }
+    }
+
+    private var overview: some View {
         VStack(spacing: 8) {
             if let limits = module.limits {
                 HStack(spacing: 8) {
@@ -307,5 +318,210 @@ private struct ChatRow: View {
     private var line: String {
         let detail = chat.status == .busy ? chat.detail : ""
         return detail.isEmpty ? "\(chat.activity) · \(chat.project)" : "\(chat.activity) · \(detail)"
+    }
+}
+
+// MARK: - Prompts (Allow / Deny, questions)
+
+struct ClaudeRequestView: View {
+    let module: ClaudeCodeModule
+    let request: ClaudeRequest
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            header
+            if request.isQuestion {
+                question
+            } else {
+                permission
+            }
+            if module.requests.count > 1 {
+                Text("\(module.requests.count - 1) more waiting")
+                    .font(IslandType.caption)
+                    .foregroundStyle(IslandType.tertiary)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private var chatTitle: String { module.chat(for: request)?.title ?? "Claude Code" }
+
+    private var header: some View {
+        HStack(spacing: 9) {
+            ClaudeStar(tint: ClaudeTint.needsYou, size: 16)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(chatTitle)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(IslandType.primary)
+                    .lineLimit(1)
+                Text(request.isQuestion ? questionCounter : "Wants to \(request.action.prefix(1).lowercased() + request.action.dropFirst())")
+                    .font(IslandType.footnote)
+                    .foregroundStyle(ClaudeTint.needsYou)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            Button("Terminal") { module.answerInTerminal(request) }
+                .buttonStyle(.plain)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(IslandType.secondary)
+                .help("Answer in the terminal instead")
+        }
+    }
+
+    private var questionCounter: String {
+        let n = request.questions.count
+        return n > 1 ? "Has \(n) questions · \(module.questionIndex + 1) of \(n)" : "Has a question"
+    }
+
+    // Allow / Deny
+
+    private var permission: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            if !request.detail.isEmpty {
+                Text(request.detail)
+                    .font(.system(size: 11.5, weight: .regular, design: .monospaced))
+                    .foregroundStyle(IslandType.primary)
+                    .lineLimit(4)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(IslandType.fill))
+            }
+            HStack(spacing: 8) {
+                PromptButton(title: "Deny", style: .quiet) { module.deny(request) }
+                if request.canAlwaysAllow {
+                    PromptButton(title: "Always Allow", style: .quiet) { module.allow(request, always: true) }
+                        .help("Allow, and don't ask again for this")
+                }
+                PromptButton(title: "Allow", style: .primary) { module.allow(request) }
+            }
+        }
+    }
+
+    // Questions
+
+    @ViewBuilder
+    private var question: some View {
+        if request.questions.indices.contains(module.questionIndex) {
+            let q = request.questions[module.questionIndex]
+            let picked = module.draftAnswers[q.text] ?? []
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    if !q.header.isEmpty {
+                        Text(q.header.uppercased())
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(ClaudeTint.working)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Capsule().fill(ClaudeTint.working.opacity(0.16)))
+                    }
+                    if q.multiSelect {
+                        Text("Pick any")
+                            .font(IslandType.caption)
+                            .foregroundStyle(IslandType.tertiary)
+                    }
+                }
+                Text(q.text)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(IslandType.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 4) {
+                    ForEach(q.options, id: \.label) { option in
+                        OptionRow(option: option, multi: q.multiSelect, selected: picked.contains(option.label)) {
+                            module.choose(option.label, in: request)
+                        }
+                    }
+                }
+                if q.multiSelect {
+                    HStack {
+                        Spacer()
+                        PromptButton(title: module.questionIndex < request.questions.count - 1 ? "Next" : "Send",
+                                     style: .primary, fixedWidth: 90) { module.nextQuestion(in: request) }
+                            .disabled(picked.isEmpty)
+                            .opacity(picked.isEmpty ? 0.45 : 1)
+                    }
+                }
+            }
+            .id(module.questionIndex)
+            .transition(.asymmetric(insertion: .offset(x: 30).combined(with: .opacity), removal: .opacity))
+        }
+    }
+}
+
+private struct OptionRow: View {
+    let option: ClaudeRequest.Question.Option
+    let multi: Bool
+    let selected: Bool
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                if multi {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(selected ? ClaudeTint.working : IslandType.tertiary)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(option.label)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(IslandType.primary)
+                    if !option.detail.isEmpty {
+                        Text(option.detail)
+                            .font(IslandType.caption)
+                            .foregroundStyle(IslandType.secondary)
+                            .lineLimit(2)
+                    }
+                }
+                Spacer(minLength: 0)
+                if !multi {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(hover ? ClaudeTint.working : IslandType.tertiary)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(selected ? ClaudeTint.working.opacity(0.18) : (hover ? IslandType.fillHover : IslandType.fill))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
+        .accessibilityLabel(option.label)
+        .accessibilityHint(option.detail)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct PromptButton: View {
+    enum Style { case primary, quiet }
+    let title: String
+    let style: Style
+    var fixedWidth: CGFloat? = nil
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(style == .primary ? Color.black : IslandType.primary)
+                .lineLimit(1)
+                .frame(maxWidth: fixedWidth == nil ? .infinity : fixedWidth)
+                .frame(height: 30)
+                .background(
+                    Capsule().fill(style == .primary
+                                   ? ClaudeTint.working.opacity(hover ? 1 : 0.92)
+                                   : Color.white.opacity(hover ? 0.16 : 0.1))
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
     }
 }

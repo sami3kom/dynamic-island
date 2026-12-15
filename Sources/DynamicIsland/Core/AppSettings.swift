@@ -160,6 +160,11 @@ final class AppSettings {
     var showClaudeCode: Bool {
         didSet { defaults.set(showClaudeCode, forKey: Keys.showClaudeCode); Self.onModulesChange?() }
     }
+    /// Status line + permission hook installed in Claude Code's settings
+    /// (plan limits, answering prompts from the island).
+    var claudeConnected: Bool {
+        didSet { defaults.set(claudeConnected, forKey: Keys.claudeConnected) }
+    }
     /// Banner (and sound) when a Claude chat waits for you.
     var claudeNeedsYouBanner: Bool {
         didSet { defaults.set(claudeNeedsYouBanner, forKey: Keys.claudeNeedsYouBanner) }
@@ -212,6 +217,7 @@ final class AppSettings {
         static let showFocus = "showFocus"
         static let showDownloads = "showDownloads"
         static let showClaudeCode = "showClaudeCode"
+        static let claudeConnected = "claudeConnected"
         static let claudeNeedsYouBanner = "claudeNeedsYouBanner"
         static let claudeSound = "claudeSound"
         static let claudeDoneBanner = "claudeDoneBanner"
@@ -257,6 +263,7 @@ final class AppSettings {
             Keys.showFocus: true,
             Keys.showDownloads: true,
             Keys.showClaudeCode: true,
+            Keys.claudeConnected: false,
             Keys.claudeNeedsYouBanner: true,
             Keys.claudeSound: true,
             Keys.claudeDoneBanner: true,
@@ -290,6 +297,7 @@ final class AppSettings {
         showFocus = defaults.bool(forKey: Keys.showFocus)
         showDownloads = defaults.bool(forKey: Keys.showDownloads)
         showClaudeCode = defaults.bool(forKey: Keys.showClaudeCode)
+        claudeConnected = defaults.bool(forKey: Keys.claudeConnected)
         claudeNeedsYouBanner = defaults.bool(forKey: Keys.claudeNeedsYouBanner)
         claudeSound = defaults.bool(forKey: Keys.claudeSound)
         claudeDoneBanner = defaults.bool(forKey: Keys.claudeDoneBanner)

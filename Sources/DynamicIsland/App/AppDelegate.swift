@@ -49,6 +49,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registry.register(nowPlaying)
         registry.register(claude)
         claude.syncEnabled()
+        // Claude prompts: open on the card and stay open until answered.
+        controller.holdsOpen = { [weak self] in !(self?.claude.requests.isEmpty ?? true) }
+        claude.onRequestsChange = { [weak self] pending in
+            guard let self else { return }
+            if pending { self.controller.present(moduleID: self.claude.id) } else { self.controller.releaseHold() }
+        }
+        ClaudeAppLink.started()
         registry.register(calendar)
         registry.register(activities)
         registry.register(timer)
@@ -184,6 +191,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(self, selector: #selector(openSettings),
                            name: .init("dynamicisland.debug.settings"), object: nil,
                            suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(debugClaudeAnswer(_:)),
+                           name: .init("dynamicisland.debug.claude_answer"), object: nil,
+                           suspensionBehavior: .deliverImmediately)
         center.addObserver(self, selector: #selector(debugLogin(_:)),
                            name: .init("dynamicisland.debug.login"), object: nil,
                            suspensionBehavior: .deliverImmediately)
@@ -252,6 +262,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         downloads.folder = URL(fileURLWithPath: path)
         downloads.watch()
     }
+    /// Presses a button on the waiting Claude prompt: allow | always | deny | terminal | next | <option label>.
+    @objc private func debugClaudeAnswer(_ note: Notification) {
+        guard let r = claude.requests.first, let what = note.object as? String else { return }
+        switch what {
+        case "allow": claude.allow(r)
+        case "always": claude.allow(r, always: true)
+        case "deny": claude.deny(r)
+        case "terminal": claude.answerInTerminal(r)
+        case "next": claude.nextQuestion(in: r)
+        default: claude.choose(what, in: r)
+        }
+    }
+
     @objc private func debugPage(_ note: Notification) {
         switch note.object as? String {
         case "prev": controller.page(-1)
@@ -283,6 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         nowPlaying.stop() // don't leave the Perl adapter running
+        ClaudeAppLink.stopped() // waiting hooks step aside: the terminal asks
         SystemOSD.restore() // give macOS its volume/brightness box back
     }
 
