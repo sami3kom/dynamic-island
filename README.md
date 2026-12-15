@@ -10,6 +10,7 @@
   <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
   <img src="https://img.shields.io/badge/SwiftUI-native-0A84FF" alt="SwiftUI">
   <img src="https://img.shields.io/badge/idle%20CPU-~0.4%25-34C759" alt="Idle CPU about 0.4%">
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
 </p>
 
 <p align="center">
@@ -26,6 +27,17 @@ iOS spring physics, and turns into a floating island on screens without a notch.
 ---
 
 ## Highlights
+
+### Now Playing
+<p align="center">
+  <img src="docs/screenshots/now-playing.png" width="640" alt="Now Playing: artwork, scrubbing, controls and the output picker"><br>
+  <sub>Artwork, a scrubbable progress bar, shuffle and repeat, synced lyrics, and the speaker or headphones it plays on.
+  Works with Spotify, Apple Music and browsers.</sub>
+</p>
+<p align="center">
+  <img src="docs/screenshots/compact-music.png" width="520" alt="Closed island: artwork and equalizer around the notch, Claude working in the bubble"><br>
+  <sub>Closed, the music sits around the camera. A second activity, here Claude at work, gets its own bubble.</sub>
+</p>
 
 ### Claude Code, in the notch
 <p align="center">
@@ -162,4 +174,9 @@ Sources/DynamicIsland/
 - Ideas (no code) from boring.notch and Atoll.
 
 Full license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-Not affiliated with Apple or Anthropic.
+Not affiliated with Apple, Spotify or Anthropic.
+
+## License
+[MIT](LICENSE). In short: anyone can use, copy, change, share and even sell this code, for free,
+as long as they keep the copyright notice and the license text with it. It comes as is, with no
+warranty. The bundled third-party parts keep their own licenses (MIT and BSD-3, both just as permissive).
