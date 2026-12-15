@@ -482,6 +482,12 @@ final class IslandController {
             return
         }
         if state == .expanded, e.momentumPhase != [] { return }
+        // Mouse wheel on the open island: like the trackpad swipe, it moves
+        // between cards. Wheel down (or right) = next card, up (or left) = previous.
+        if state == .expanded, !e.hasPreciseScrollingDeltas {
+            handleWheelPaging(e)
+            return
+        }
         // Vertical: scrolling UP tucks the island away (fast). Down does nothing.
         // (Volume is on the keys and the sliders, never on scroll.)
         if abs(e.scrollingDeltaY) > abs(e.scrollingDeltaX) {
@@ -510,6 +516,41 @@ final class IslandController {
         } else if AppSettings.shared.swipeSkipsTracks {
             activeModule?.handleSwipe(dir)
         }
+    }
+
+    @ObservationIgnored private var lastWheelEvent = Date.distantPast
+    @ObservationIgnored private var lastWheelPage = Date.distantPast
+
+    /// One card per wheel notch, throttled so a free-spinning wheel can't race
+    /// through every card. Scrolling up on the first card closes the island,
+    /// but only as a fresh scroll (not the tail of a spin that just got there).
+    private func handleWheelPaging(_ e: NSEvent) {
+        let now = Date()
+        let isFresh = now.timeIntervalSince(lastWheelEvent) > 0.35
+        lastWheelEvent = now
+        var dy = e.scrollingDeltaY
+        if e.isDirectionInvertedFromDevice { dy = -dy }   // + = wheel physically up
+        let vertical = abs(dy) >= abs(e.scrollingDeltaX)
+        if !vertical && expandedModule?.consumesHorizontalScroll == true { return }   // shelf scrolls itself
+        let delta = vertical ? dy : e.scrollingDeltaX     // + = up / left
+        guard delta != 0 else { return }
+        let step = delta > 0 ? -1 : 1
+        guard now.timeIntervalSince(lastWheelPage) > 0.22 || isFresh else { return }
+
+        let pages = switcherModules
+        let index = expandedModule.flatMap { cur in pages.firstIndex { $0.id == cur.id } } ?? 0
+        if step < 0, index == 0 {
+            if vertical && isFresh {
+                hoverTask?.cancel()
+                setState(restingState, animation: Motion.quickClose)
+                Haptics.tick()
+            }
+            return
+        }
+        guard pages.indices.contains(index + step) else { return }
+        lastWheelPage = now
+        page(step)                                   // sets direction + animates
+        Haptics.tick()
     }
 
     // MARK: Interactive paging

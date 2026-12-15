@@ -21,19 +21,110 @@ final class SettingsWindowController {
     }
 }
 
-/// One card in the order list: a grip to drag it, and on/off.
-private struct CardRow: View {
-    let name: String
-    @Binding var isOn: Bool
+/// The cards, in order, each with on/off. Grab a row by its name or grip and
+/// drag it: the others slide out of the way as you go (like iOS).
+/// Built as ONE form row with its own gesture, because the grouped Form's
+/// list on macOS ignores .onMove.
+private struct CardOrderList: View {
+    @Bindable var settings: AppSettings
+    let name: (String) -> String
+
+    private let rowHeight: CGFloat = 32
+    @State private var dragging: String?
+    @State private var dragStartIndex = 0
+    @State private var dragTranslation: CGFloat = 0
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "line.3.horizontal")
-                .foregroundStyle(.tertiary)
-                .help("Drag to reorder")
-                .accessibilityHidden(true)
-            Toggle(name, isOn: $isOn)
+        VStack(spacing: 0) {
+            ForEach(Array(settings.pageOrder.enumerated()), id: \.element) { i, id in
+                row(id: id, index: i)
+                    .overlay(alignment: .top) {
+                        if i > 0 && dragging == nil { Divider() }
+                    }
+                    .offset(y: dragging == id ? offset(for: i) : 0)
+                    .zIndex(dragging == id ? 1 : 0)
+            }
         }
+    }
+
+    /// Where the dragged row sits relative to its current slot.
+    private func offset(for index: Int) -> CGFloat {
+        dragTranslation - CGFloat(index - dragStartIndex) * rowHeight
+    }
+
+    private func row(id: String, index: Int) -> some View {
+        let lifted = dragging == id
+        return HStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(lifted ? .secondary : .tertiary)
+                Text(name(id))
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+            .onHover { inside in
+                if inside { NSCursor.openHand.push() } else { NSCursor.pop() }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                    .onChanged { v in drag(id: id, translation: v.translation.height) }
+                    .onEnded { _ in
+                        withAnimation(.snappy) { dragging = nil; dragTranslation = 0 }
+                        NSCursor.pop()
+                    }
+            )
+            Toggle(name(id), isOn: Binding(
+                get: { !settings.hiddenPages.contains(id) },
+                set: { on in
+                    if on { settings.hiddenPages.removeAll { $0 == id } }
+                    else if !settings.hiddenPages.contains(id) { settings.hiddenPages.append(id) }
+                }))
+                .labelsHidden()
+                .toggleStyle(.switch)
+        }
+        .frame(height: rowHeight)
+        .background {
+            if lifted {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(.background.secondary)
+                    .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+                    .padding(.horizontal, -8)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Use the Move Up and Move Down actions to change its place")
+        .accessibilityAction(named: "Move Up") { move(id, by: -1) }
+        .accessibilityAction(named: "Move Down") { move(id, by: 1) }
+    }
+
+    private func drag(id: String, translation: CGFloat) {
+        guard let index = settings.pageOrder.firstIndex(of: id) else { return }
+        if dragging != id {
+            dragging = id
+            dragStartIndex = index
+            NSCursor.closedHand.push()
+        }
+        dragTranslation = translation
+        // Past half a row: swap with the neighbour (may need several on a fast drag).
+        var current = index
+        var o = offset(for: current)
+        while o > rowHeight / 2, current < settings.pageOrder.count - 1 {
+            withAnimation(.snappy) { settings.pageOrder.swapAt(current, current + 1) }
+            current += 1
+            o = offset(for: current)
+        }
+        while o < -rowHeight / 2, current > 0 {
+            withAnimation(.snappy) { settings.pageOrder.swapAt(current, current - 1) }
+            current -= 1
+            o = offset(for: current)
+        }
+    }
+
+    private func move(_ id: String, by delta: Int) {
+        guard let i = settings.pageOrder.firstIndex(of: id) else { return }
+        let j = i + delta
+        guard settings.pageOrder.indices.contains(j) else { return }
+        withAnimation(.snappy) { settings.pageOrder.swapAt(i, j) }
     }
 }
 
@@ -53,12 +144,6 @@ private struct SettingsView: View {
 
     let controller: IslandController
     @Bindable private var settings = AppSettings.shared
-
-    private func moveCard(from i: Int, by delta: Int) {
-        let j = i + delta
-        guard settings.pageOrder.indices.contains(j) else { return }
-        withAnimation(.snappy) { settings.pageOrder.swapAt(i, j) }
-    }
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
 
     var body: some View {
@@ -105,26 +190,13 @@ private struct SettingsView: View {
             } header: {
                 Text("Gestures")
             } footer: {
-                Text("Scroll up on the island to close it. On the open island, swiping sideways moves between cards. A two-finger click opens a quick menu. Force click means pressing firmly until you feel a second click.")
+                Text("Scroll up on the island to close it. On the open island, swiping sideways moves between cards; with a mouse, turn the wheel (scrolling up on the first card closes the island). A two-finger click opens a quick menu. Force click means pressing firmly until you feel a second click.")
                     .foregroundStyle(.secondary)
             }
 
             Section {
                 Toggle("Smart order", isOn: $settings.smartPageOrder)
-                ForEach(Array(settings.pageOrder.enumerated()), id: \.element) { i, id in
-                    CardRow(name: Self.cardName(id),
-                            isOn: Binding(get: { !settings.hiddenPages.contains(id) },
-                                          set: { on in
-                                              if on { settings.hiddenPages.removeAll { $0 == id } }
-                                              else if !settings.hiddenPages.contains(id) { settings.hiddenPages.append(id) }
-                                          }))
-                    // Keyboard / VoiceOver users can still move a card without dragging.
-                    .accessibilityAction(named: "Move Up") { moveCard(from: i, by: -1) }
-                    .accessibilityAction(named: "Move Down") { moveCard(from: i, by: 1) }
-                }
-                .onMove { from, to in
-                    withAnimation(.snappy) { settings.pageOrder.move(fromOffsets: from, toOffset: to) }
-                }
+                CardOrderList(settings: settings, name: Self.cardName)
             } header: {
                 Text("Cards")
             } footer: {
