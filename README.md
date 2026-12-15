@@ -1,96 +1,165 @@
-# dynamic-island
+<h1 align="center">Dynamic Island for Mac</h1>
 
-iPhone-style Dynamic Island for the Mac notch: Now Playing, volume and brightness, battery, calendar, file shelf.
+<p align="center">
+  <b>The iPhone's Dynamic Island, living in your MacBook's notch.</b><br>
+  Music, timers, files, your calendar and your Claude Code chats, one glance away.
+</p>
 
-Two styles:
-| Style | Looks like | Used on |
-|---|---|---|
-| `notch` | iPhone 13 notch: glued to the top edge, concave shoulders, rounded bottom | MacBooks with a notch |
-| `island` | iPhone 14 Pro+ Dynamic Island: detached floating capsule | Macs / displays without a notch |
-| `auto` | picks one per screen | default |
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
+  <img src="https://img.shields.io/badge/SwiftUI-native-0A84FF" alt="SwiftUI">
+  <img src="https://img.shields.io/badge/idle%20CPU-~0.4%25-34C759" alt="Idle CPU about 0.4%">
+</p>
 
-States (same as iPhone): `collapsed` → `compact` (content left/right of the notch) → `expanded` (hover/click).
+<p align="center">
+  <img src="docs/screenshots/claude-permission.png" width="640" alt="Claude asks to run a command; Allow or Deny right from the notch">
+</p>
 
-## What it does
-| Card / activity | What you get |
+The notch stops being dead space. It stays a plain black notch until something happens, then grows
+around the camera like the iPhone's island: a song starts, a timer runs, Claude is working, a
+meeting is coming up. Hover or click to open it, swipe to move between cards, scroll up to tuck it away.
+
+Native Swift and SwiftUI, no Electron, no web views. It reads the real notch size of your Mac, follows
+iOS spring physics, and turns into a floating island on screens without a notch.
+
+---
+
+## Highlights
+
+### Claude Code, in the notch
+<p align="center">
+  <img src="docs/screenshots/compact.png" width="520" alt="Claude working: the star turns beside the notch, with the time spent"><br>
+  <sub>While a chat works, Claude's star turns beside the notch with the time spent. When nothing works, the island sleeps.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/claude.png" alt="Plan limits and every open chat"></td>
+    <td width="50%"><img src="docs/screenshots/claude-question.png" alt="Answer Claude's questions from the island"></td>
+  </tr>
+  <tr>
+    <td><b>Every chat at a glance.</b> Session and weekly plan limits, what each chat is doing right now
+      (the command, the file), how long, and how full its context is. Click a chat to jump to its terminal.</td>
+    <td><b>Answer without switching windows.</b> When Claude asks for permission or asks you a question,
+      the island opens on it: Allow, Deny, Always Allow, or pick an answer. A chime tells you when a chat finishes.</td>
+  </tr>
+</table>
+
+### Everything else
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/timer.png" alt="Timer presets and stopwatch"></td>
+    <td width="50%"><img src="docs/screenshots/shelf.png" alt="File shelf"></td>
+  </tr>
+  <tr>
+    <td><b>Timer.</b> One click presets and a stopwatch. The countdown lives beside the notch.</td>
+    <td><b>Shelf.</b> Drop files on the notch to park them, drag them out later, AirDrop them.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/volume.png" alt="Volume banner"></td>
+    <td><img src="docs/screenshots/battery.png" alt="Battery"></td>
+  </tr>
+  <tr>
+    <td><b>Volume and brightness.</b> The keys show an iOS style bar in the island instead of the macOS box.</td>
+    <td><b>Battery.</b> Charging, low battery, and your AirPods' battery when they connect.</td>
+  </tr>
+</table>
+
+| Card | What you get |
 |---|---|
-| Now Playing | artwork, scrubbing, transport, synced lyrics (LRCLIB), volume and outputs on demand, source swapper |
-| Calendar | Today and Tomorrow columns, countdown, Join |
-| Timer | presets and a stopwatch; countdown in the band or the bubble |
-| Shelf | drop files on the notch, drag them out, AirDrop |
-| Mirror | camera preview (camera runs only while the card is open) |
-| Claude Code | wakes while a chat works, plan limits, every open chat; Allow / Deny and answers to Claude's questions right from the island |
-| Battery | percentage and state |
-| Banners | volume, brightness, charging, AirPods (with battery levels), notifications, Focus, downloads, camera / mic in use |
+| **Now Playing** | Artwork, scrubbing, play / pause / skip, synced lyrics, volume and output picker, works with Spotify, Music and browsers |
+| **Claude Code** | Live status of every chat, plan limits, Allow / Deny and question answers, finish chime |
+| **Calendar** | Today and Tomorrow, a countdown before meetings, one click Join |
+| **Timer** | Presets and a stopwatch |
+| **Shelf** | A drop zone for files, with AirDrop |
+| **Mirror** | A quick look at yourself before a call (the camera runs only while the card is open) |
+| **Battery** | Level, charging, AirPods and other accessories |
+| **Live banners** | Volume, brightness, notifications, Focus, downloads, camera and microphone in use |
+
+## Use it like an iPhone
+
+| Gesture | What it does |
+|---|---|
+| Hover or click the notch | Open it |
+| Swipe sideways with two fingers, or turn the mouse wheel | Move between cards |
+| Scroll up | Tuck it away |
+| Force click | Play / pause |
+| Two finger click | Quick menu (timers, shelf, settings) |
+| The faint gear on the open island | Settings |
+
+Cards can be reordered by dragging in Settings, hidden, or left in **Smart order**, where whatever is
+live right now (music, a timer, Claude working, a meeting) comes first.
 
 ## Live Activities from anything
-Apps, scripts and Shortcuts can show something in progress (a ride, a bus, a delivery, a build):
+Apps, scripts and Shortcuts can put something in progress on the island: a build, a delivery, a bus.
 ```sh
 scripts/island-activity start bus "Bus 42" "Arrives at Main St" --ends 8m --symbol bus.fill --tint orange
 scripts/island-activity update build --progress 0.6 --subtitle "Linking"
 scripts/island-activity end bus "Arrived"
 ```
-or open a link: `dynamicisland://start?id=bus&title=Bus%2042&ends=480` (`update`, `end`, `clear`).
-`--ends` takes seconds, `8m`, `1h` or an ISO date; `--symbol` any SF Symbol; `--tint` a name or hex.
-iPhone Live Activities that macOS 26 shows in the menu bar are mirrored when available (experimental).
+Or open a link: `dynamicisland://start?id=bus&title=Bus%2042&ends=480` (`update`, `end`, `clear`).
 
-## Claude Code
-The island follows your Claude Code chats from Claude Code's own local files (nothing is sent anywhere):
-a coral star turns in the band while a chat works, a banner says when one needs you or finishes, and the
-card shows your plan limits (session and week) and every open chat. Click a chat to bring its terminal forward.
-
-**Connect** (Settings, Claude Code, or `"Dynamic Island.app/Contents/MacOS/DynamicIsland" --claude-connect`)
-adds two things to `~/.claude/settings.json`, both run by the app's own binary (no script to install):
-- a status line command that saves Claude Code's status JSON (plan limits, context size) for the island,
-  then runs your own status line with the same input, so you still see it;
-- a `PermissionRequest` hook: when Claude asks to use a tool or asks you a question, the island opens on the
-  prompt with Allow / Deny (and Always Allow when Claude Code offers a rule) or the question's choices.
-  "Terminal" steps aside and lets the terminal ask. If the island is not running, the hook does nothing.
-
-A copy of your settings is kept once as `settings.json.bak-dynamic-island`; `--claude-disconnect` (or the
-switch) takes it all out again and gives your own status line back. Already open chats pick it up after a restart.
-Try it with `scripts/claude-live-test.command`.
-
-## Install (the real app)
+## Install
+Requirements: a Mac with macOS 14 or later and Xcode 16 (or the Swift 6 toolchain).
 ```sh
-scripts/build-app.sh --install     # → Launchable/Dynamic Island.app (in this folder), then launches it
+git clone https://github.com/sami3kom/dynamic-island.git
+cd dynamic-island
+scripts/build-app.sh --install      # builds Launchable/Dynamic Island.app and opens it
 ```
-- Menu bar capsule → **Settings…**: Launch at login, which display, full-screen behaviour, every module.
-- First launch asks for **Calendar** and **Accessibility** (to replace the volume / brightness bar).
-- Signed ad-hoc: after a rebuild macOS may ask for Accessibility again. Use a stable
-  identity to avoid that: `SIGN_IDENTITY="My Cert" scripts/build-app.sh --install`.
-- Only one copy runs at a time (a second launch exits).
+- On first launch macOS asks for **Calendar** (meetings) and **Accessibility** (to take over the volume
+  and brightness keys). Quit the app and the macOS volume box comes back by itself.
+- Optional, so permissions survive rebuilds: run `scripts/make-signing-identity.sh` once.
+- Launch at login and every module can be turned on or off in Settings.
+
+### Connect Claude Code
+Settings, **Claude Code**, **Connect to Claude Code**. Or from a terminal:
+```sh
+"Launchable/Dynamic Island.app/Contents/MacOS/DynamicIsland" --claude-connect
+```
+This adds two entries to `~/.claude/settings.json`, both handled by the app itself (no script, no Python):
+- a **status line** that saves your plan limits for the island, then runs your own status line as before;
+- a **permission hook** that sends Claude's permission prompts and questions to the island. Pick
+  **Terminal** to answer there instead. When the island isn't running, the terminal asks as usual.
+
+Your settings are backed up once as `settings.json.bak-dynamic-island`. Turn the switch off (or run
+`--claude-disconnect`) to remove both and get your own status line back. New chats pick up the change.
+`scripts/claude-live-test.command` opens a short test chat to try it.
+
+## Privacy
+Everything stays on your Mac. The island reads local state only: macOS media and battery info, your
+calendar, and Claude Code's own files in `~/.claude`. The one network request is for song lyrics
+(LRCLIB, title, artist and length only), and it can be turned off.
 
 ## Develop
 ```sh
 swift build && .build/debug/DynamicIsland
-swift scripts/island.swift expand|collapse|peek|volumehud|settings|shelf open …
+swift scripts/island.swift expand            # open the island
+swift scripts/island.swift page claude       # jump to a card
+swift scripts/island.swift volumehud         # show a banner
 ```
-Debug builds have a Developer menu and the test hooks; in the installed app enable them with
-`defaults write local.dynamicisland debugHooks -bool YES`.
+Debug builds use their own bundle ID, so testing never touches the installed app's permissions.
+`scripts/island.swift` lists every test hook.
 
-## Layout
 ```
 Sources/DynamicIsland/
-  App/       main.swift, AppDelegate (menu-bar app + debug menu)
-  Core/      IslandState, IslandMetrics (ALL design + motion tokens), ScreenGeometry (notch detection)
-  Engine/    IslandController (state machine, hover, click-through)
-             IslandPanel (borderless NSPanel over the menu bar)
-             IslandView + IslandShape (one morphing black shape) + IslandTransitions
-  Modules/   IslandModule protocol + ModuleRegistry (priority), DemoModule (placeholder)
-references/  cloned upstream repos — study only, git-ignored
+  App/       entry point, app delegate, Settings window
+  Core/      design and motion tokens, notch detection, settings
+  Engine/    the island: state machine, morphing shape, hover and click-through, transitions
+  Modules/   one folder per card: NowPlaying, ClaudeCode, Calendar, Timer, Shelf, Mirror, Battery...
 ```
 
-## Where each idea comes from
-| Reference | License | Used for |
-|---|---|---|
-| DynamicNotchKit | MIT | notch math + notch path (adapted, see THIRD_PARTY_NOTICES.md); state model |
-| boring.notch, Atoll | **GPL-3** | ideas only (hover/click-through behaviour, module structure). **No code copied** — copying would make this project GPL. |
-| jordibruin/Dynamic-Islands | none stated | iPhone layouts (artwork 22pt/r5 compact, 62pt/r18 expanded) |
-| Mesh-Transform-Animation | see repo | spring reference (damping 0.75, response 0.8); gooey morph = future work |
-| NotchTransition | MIT | Metal notch transitions = future work |
+## Roadmap
+- Click through the collapsed island to the menu bar items behind it
+- Several downloads at once
+- A gooey Metal morph between states
+- Developer ID signing and notarization, for a downloadable release
 
-## Next steps
-1. **Tune feel**: record an iPhone island, compare frame-by-frame, adjust `IslandMetrics` / `Motion`.
-2. **Wiring (step 2)**: real modules — Now Playing (MediaRemote), battery (IOKit), HUD, calendar.
-3. Polish: gooey Metal morph, AirPods battery.
+## Credits
+- Notch geometry adapted from [DynamicNotchKit](https://github.com/MrKai77/DynamicNotchKit) (MIT).
+- Claude Code reading and sound cues ported from [Claude Island](https://github.com/MedRu/claude-island) (MIT).
+- Now Playing through [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) (BSD-3).
+- Ideas (no code) from boring.notch and Atoll.
+
+Full license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Not affiliated with Apple or Anthropic.
