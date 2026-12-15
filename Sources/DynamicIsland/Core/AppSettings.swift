@@ -112,7 +112,7 @@ final class AppSettings {
     }
 
     // Cards (pages of the open island)
-    static let defaultPageOrder = ["nowPlaying", "activities", "calendar", "timer", "shelf", "mirror", "battery"]
+    static let defaultPageOrder = ["nowPlaying", "claude", "activities", "calendar", "timer", "shelf", "mirror", "battery"]
     /// Your order of the cards.
     var pageOrder: [String] {
         didSet { defaults.set(pageOrder, forKey: Keys.pageOrder) }
@@ -156,6 +156,21 @@ final class AppSettings {
     var showDownloads: Bool {
         didSet { defaults.set(showDownloads, forKey: Keys.showDownloads); Self.onModulesChange?() }
     }
+    /// Claude Code card + live activity while a chat works.
+    var showClaudeCode: Bool {
+        didSet { defaults.set(showClaudeCode, forKey: Keys.showClaudeCode); Self.onModulesChange?() }
+    }
+    /// Banner (and sound) when a Claude chat waits for you.
+    var claudeNeedsYouBanner: Bool {
+        didSet { defaults.set(claudeNeedsYouBanner, forKey: Keys.claudeNeedsYouBanner) }
+    }
+    var claudeSound: Bool {
+        didSet { defaults.set(claudeSound, forKey: Keys.claudeSound) }
+    }
+    /// Banner when a Claude chat finishes its work.
+    var claudeDoneBanner: Bool {
+        didSet { defaults.set(claudeDoneBanner, forKey: Keys.claudeDoneBanner) }
+    }
     /// AirPods battery levels in the connect banner.
     var showAirPodsBattery: Bool {
         didSet { defaults.set(showAirPodsBattery, forKey: Keys.showAirPodsBattery) }
@@ -196,6 +211,10 @@ final class AppSettings {
         static let showNotifications = "showNotifications"
         static let showFocus = "showFocus"
         static let showDownloads = "showDownloads"
+        static let showClaudeCode = "showClaudeCode"
+        static let claudeNeedsYouBanner = "claudeNeedsYouBanner"
+        static let claudeSound = "claudeSound"
+        static let claudeDoneBanner = "claudeDoneBanner"
         static let showAirPodsBattery = "showAirPodsBattery"
         static let display = "display"
         static let hideInFullScreen = "hideInFullScreen"
@@ -237,6 +256,10 @@ final class AppSettings {
             Keys.showNotifications: true,
             Keys.showFocus: true,
             Keys.showDownloads: true,
+            Keys.showClaudeCode: true,
+            Keys.claudeNeedsYouBanner: true,
+            Keys.claudeSound: true,
+            Keys.claudeDoneBanner: true,
             Keys.showAirPodsBattery: true,
             Keys.display: IslandDisplayChoice.notch.rawValue,
             Keys.hideInFullScreen: true,
@@ -266,6 +289,10 @@ final class AppSettings {
         showNotifications = defaults.bool(forKey: Keys.showNotifications)
         showFocus = defaults.bool(forKey: Keys.showFocus)
         showDownloads = defaults.bool(forKey: Keys.showDownloads)
+        showClaudeCode = defaults.bool(forKey: Keys.showClaudeCode)
+        claudeNeedsYouBanner = defaults.bool(forKey: Keys.claudeNeedsYouBanner)
+        claudeSound = defaults.bool(forKey: Keys.claudeSound)
+        claudeDoneBanner = defaults.bool(forKey: Keys.claudeDoneBanner)
         showAirPodsBattery = defaults.bool(forKey: Keys.showAirPodsBattery)
         let saved = defaults.stringArray(forKey: Keys.pageOrder) ?? AppSettings.defaultPageOrder
         // Keep cards added in later versions, in their default spot.

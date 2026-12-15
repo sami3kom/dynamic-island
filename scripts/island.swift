@@ -1,5 +1,5 @@
 // Usage: swift scripts/island.swift <command> [argument]
-//   expand | collapse | peek | routepeek | volumehud | brightnesshud
+//   expand | collapse | peek | routepeek | volumehud | brightnesshud | page [next|prev|<card id>]
 //   battery_plug | battery_unplug | battery_low | ...   (show a battery state)
 //   battery_scenario <name>                             (run a fake transition through the real logic)
 import Foundation

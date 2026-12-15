@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let focus = FocusModule()
     private let downloads = DownloadsModule()
     private let activities = LiveActivitiesModule()
+    private let claude = ClaudeCodeModule()
     private var statusItem: NSStatusItem?
     private var signalSources: [DispatchSourceSignal] = []
     private let settingsWindow = SettingsWindowController()
@@ -46,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registry.register(demo)          // dev-only placeholder activity
         #endif
         registry.register(nowPlaying)
+        registry.register(claude)
+        claude.syncEnabled()
         registry.register(calendar)
         registry.register(activities)
         registry.register(timer)
@@ -102,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                             suspensionBehavior: .deliverImmediately)
         // Settings that change which modules show apply immediately.
         AppSettings.onModulesChange = { [weak self] in
+            self?.claude.syncEnabled()
             self?.registry.refresh()
             self?.controller.accessoryChanged()
         }
@@ -249,7 +253,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         downloads.watch()
     }
     @objc private func debugPage(_ note: Notification) {
-        controller.page(note.object as? String == "prev" ? -1 : 1)
+        switch note.object as? String {
+        case "prev": controller.page(-1)
+        case nil, "next": controller.page(1)
+        case let id?: controller.selectModule(id)      // a card's id, e.g. "claude"
+        }
     }
     @objc private func debugLogin(_ note: Notification) {
         switch note.object as? String {

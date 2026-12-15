@@ -132,6 +132,7 @@ private struct SettingsView: View {
     static func cardName(_ id: String) -> String {
         switch id {
         case "nowPlaying": "Now Playing"
+        case "claude": "Claude Code"
         case "activities": "Live Activities"
         case "calendar": "Calendar"
         case "timer": "Timer"
@@ -201,6 +202,21 @@ private struct SettingsView: View {
                 Text("Cards")
             } footer: {
                 Text("Drag a card to change its place. Swipe with two fingers on the open island to move between cards. With Smart order, music that's playing, a running timer, a meeting coming up or files on the shelf jump to the front; the rest follow your order.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Show Claude Code chats", isOn: $settings.showClaudeCode)
+                Toggle("Banner when a chat needs you", isOn: $settings.claudeNeedsYouBanner)
+                    .disabled(!settings.showClaudeCode)
+                Toggle("Sound when a chat needs you", isOn: $settings.claudeSound)
+                    .disabled(!settings.showClaudeCode || !settings.claudeNeedsYouBanner)
+                Toggle("Banner when a chat finishes", isOn: $settings.claudeDoneBanner)
+                    .disabled(!settings.showClaudeCode)
+            } header: {
+                Text("Claude Code")
+            } footer: {
+                Text("The island wakes up while a chat works and goes back to sleep when none does. Click a chat to bring its terminal forward. Plan limits come from the Claude Island status line (keep the claude-island folder).")
                     .foregroundStyle(.secondary)
             }
 
